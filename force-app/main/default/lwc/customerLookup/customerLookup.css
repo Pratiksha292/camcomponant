@@ -1,0 +1,25 @@
+.lookupBox{
+
+    border:1px solid #d8dde6;
+
+    max-height:220px;
+
+    overflow:auto;
+
+    background:white;
+
+}
+
+.lookupItem{
+
+    padding:10px;
+
+    cursor:pointer;
+
+}
+
+.lookupItem:hover{
+
+    background:#f3f3f3;
+
+}

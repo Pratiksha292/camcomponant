@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "salesforce": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@salesforce/mcp",
+        "--orgs",
+        "pbha"
+      ]
+    }
+  }
+}

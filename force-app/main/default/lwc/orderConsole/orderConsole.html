@@ -1,0 +1,367 @@
+<template>
+    <div class="pos-shell">
+
+        <!-- ============ TOP HEADER BAR ============ -->
+        <div class="pos-header">
+            <div class="slds-grid slds-grid_vertical-align-center slds-grid_align-spread">
+                <div class="slds-grid slds-grid_vertical-align-center">
+                    <div class="pos-brand-icon">
+                        <lightning-icon icon-name="standard:orders" size="small" variant="inverse"></lightning-icon>
+                    </div>
+                    <div class="slds-m-left_small">
+                        <h1 class="pos-title">Cambridge Apparel POS</h1>
+                        <span class="pos-subtitle">Billing &amp; Order Management Console</span>
+                    </div>
+                </div>
+                <div class="slds-grid slds-grid_vertical-align-center">
+                    <template if:true={selectedOutletName}>
+                        <div class="pos-outlet-chip slds-m-right_medium">
+                            <lightning-icon icon-name="utility:location" size="xx-small" class="slds-m-right_xx-small"></lightning-icon>
+                            <span class="pos-outlet-chip-label">Outlet:</span>
+                            <strong>&nbsp;{selectedOutletName}</strong>
+                        </div>
+                    </template>
+                    <span class="pos-date-chip slds-m-right_medium">{today}</span>
+                    <lightning-button
+                        label="Recent Orders"
+                        variant="neutral"
+                        icon-name="utility:history"
+                        onclick={handleOpenRecentOrders}>
+                    </lightning-button>
+                </div>
+            </div>
+        </div>
+
+        <lightning-layout multiple-rows pull-to-boundary="small">
+
+            <!-- ================= LEFT PANEL ================= -->
+            <lightning-layout-item size="12" large-device-size="7" padding="around-small">
+
+                <!-- ORDER INFO & OUTLET -->
+                <div class="pos-card slds-m-bottom_medium">
+                    <div class="pos-card-header">
+                        <lightning-icon icon-name="utility:info_alt" size="x-small" class="slds-m-right_x-small pos-card-header-icon"></lightning-icon>
+                        <span class="pos-card-title">Order Info &amp; Outlet</span>
+                    </div>
+
+                    <div class="pos-card-body">
+                        <div class="slds-grid slds-gutters slds-wrap">
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-m-bottom_x-small">
+                                <lightning-input
+                                    label="Order Number"
+                                    value={orderNumber}
+                                    disabled>
+                                </lightning-input>
+                            </div>
+
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-m-bottom_x-small">
+                                <c-customer-lookup
+                                    outlet-id={selectedOutletId}
+                                    oncustomerselected={handleCustomerSelected}>
+                                </c-customer-lookup>
+                            </div>
+
+                            <!-- Outlet Search with relative wrapper -->
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-m-bottom_x-small outlet-lookup-container">
+                                <lightning-input
+                                    type="search"
+                                    label="Outlet"
+                                    placeholder="Search Outlet..."
+                                    value={outletSearchKey}
+                                    onchange={handleOutletSearch}>
+                                </lightning-input>
+
+                                <template if:true={outlets.length}>
+                                    <div class="lookupBox">
+                                        <template for:each={outlets} for:item="outlet">
+                                            <div
+                                                key={outlet.Id}
+                                                class="lookupItem"
+                                                data-id={outlet.Id}
+                                                onclick={selectOutlet}>
+                                                <lightning-icon icon-name="utility:store" size="xx-small" class="slds-m-right_x-small pos-lookup-icon"></lightning-icon>
+                                                <strong>{outlet.Name}</strong>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <template if:true={selectedOutletName}>
+                            <div class="slds-m-top_x-small">
+                                <span class="slds-badge slds-theme_success">
+                                    Selected Outlet: <strong>&nbsp;{selectedOutletName}</strong>
+                                </span>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- CATALOG SEARCH -->
+                <div class="pos-card">
+                    <div class="pos-card-header">
+                        <lightning-icon icon-name="utility:search" size="x-small" class="slds-m-right_x-small pos-card-header-icon"></lightning-icon>
+                        <span class="pos-card-title">Catalog Search</span>
+                    </div>
+
+                    <div class="pos-card-body">
+                        <c-product-lookup
+                            outlet-id={selectedOutletId}
+                            selected-products={selectedProducts}
+                            onproductselected={handleProductSelected}
+                            onincreaseqty={handleIncreaseQty}
+                            ondecreaseqty={handleDecreaseQty}>
+                        </c-product-lookup>
+                    </div>
+                </div>
+
+            </lightning-layout-item>
+
+            <!-- ================= RIGHT PANEL ================= -->
+            <lightning-layout-item size="12" large-device-size="5" padding="around-small">
+
+                <div class="pos-card pos-invoice-card">
+
+                    <div class="pos-invoice-header">
+                        <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                            <div class="slds-grid slds-grid_vertical-align-center">
+                                <lightning-icon icon-name="utility:cart" size="x-small" variant="inverse" class="slds-m-right_x-small"></lightning-icon>
+                                <span class="pos-invoice-title">Invoice Summary</span>
+                            </div>
+                            <span class="pos-item-count">{selectedProducts.length} item(s)</span>
+                        </div>
+                    </div>
+
+                    <div class="pos-card-body">
+
+                        <!-- META INFO -->
+                        <div class="pos-meta-box slds-m-bottom_small">
+                            <div class="slds-grid slds-wrap">
+                                <div class="slds-col slds-size_1-of-2 pos-meta-cell">
+                                    <span class="pos-meta-label">Invoice No.</span>
+                                    <span class="pos-meta-value">{invoiceNumber}</span>
+                                </div>
+                                <div class="slds-col slds-size_1-of-2 pos-meta-cell">
+                                    <span class="pos-meta-label">Customer</span>
+                                    <span class="pos-meta-value">{selectedCustomerName}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- CART TABLE -->
+                        <div class="pos-table-wrapper slds-m-bottom_small">
+                            <table class="slds-table slds-table_cell-buffer pos-cart-table">
+                                <thead>
+                                    <tr class="slds-line-height_reset">
+                                        <th scope="col">Product</th>
+                                        <th scope="col" class="slds-text-align_center">Qty</th>
+                                        <th scope="col" class="slds-text-align_right">MRP</th>
+                                        <th scope="col" class="slds-text-align_right">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template for:each={selectedProducts} for:item="item">
+                                        <tr key={item.inventoryId} class="pos-cart-row">
+                                            <td>
+                                                <div class="pos-prod-name">{item.name}</div>
+                                                <div class="pos-prod-variant">{item.variant}</div>
+                                            </td>
+                                            <td class="slds-text-align_center">
+                                                <span class="pos-qty-pill">{item.qty}</span>
+                                            </td>
+                                            <td class="slds-text-align_right pos-mrp">₹{item.price}</td>
+                                            <td class="slds-text-align_right font-weight-bold">₹{item.total}</td>
+                                        </tr>
+                                    </template>
+                                    <template if:false={selectedProducts.length}>
+                                        <tr>
+                                            <td colspan="4" class="pos-empty-cart">
+                                                <lightning-icon icon-name="utility:empty" size="small" class="slds-m-bottom_xx-small"></lightning-icon>
+                                                <div>No items added to cart yet.</div>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- INVOICE BREAKDOWN -->
+                        <div class="invoiceSummary">
+                            <div class="summaryRow">
+                                <span class="summaryLabel">Subtotal</span>
+                                <span class="summaryVal">₹ {subTotal}</span>
+                            </div>
+                            <div class="summaryRow">
+                                <span class="summaryLabel">GST (18%)</span>
+                                <span class="summaryVal">₹ {gst}</span>
+                            </div>
+                            <div class="summaryRow">
+                                <span class="summaryLabel">Gross Amount</span>
+                                <span class="summaryVal">₹ {grossTotal}</span>
+                            </div>
+
+                            <hr class="summaryDivider"/>
+
+                            <div class="summaryRow discount">
+                                <span class="summaryLabel">Offer Discount</span>
+                                <span class="summaryVal">- ₹ {offerDiscount}</span>
+                            </div>
+                            <div class="summaryRow discount">
+                                <span class="summaryLabel">Manual Discount</span>
+                                <span class="summaryVal">- ₹ {manualDiscount}</span>
+                            </div>
+                            <div class="summaryRow discount">
+                                <span class="summaryLabel font-weight-bold">Total Discount</span>
+                                <span class="summaryVal font-weight-bold">- ₹ {totalDiscount}</span>
+                            </div>
+
+                            <hr class="summaryDivider"/>
+
+                            <div class="summaryRow grandTotal">
+                                <span class="summaryLabel">Net Payable</span>
+                                <span class="summaryVal">₹ {grandTotal}</span>
+                            </div>
+                        </div>
+
+                        <!-- DISCOUNT INPUT -->
+                        <div class="slds-m-top_small">
+                            <lightning-input
+                                type="number"
+                                label="Manual Discount (₹)"
+                                value={manualDiscount}
+                                onchange={handleManualDiscount}>
+                            </lightning-input>
+                        </div>
+
+                        <!-- APPLIED OFFER -->
+                        <template if:true={selectedOfferName}>
+                            <div class="offerApplied slds-m-top_small">
+                                <div class="offerHeader">
+                                    <lightning-icon icon-name="utility:success" size="x-small" variant="success"></lightning-icon>
+                                    <strong class="slds-m-left_x-small offerTitle">{selectedOfferName}</strong>
+                                </div>
+                                <div class="offerDetails slds-m-top_xx-small">
+                                    Type: {selectedOfferType} | Value: {selectedOfferValue}
+                                </div>
+                                <div class="slds-m-top_x-small">
+                                    <lightning-button
+                                        label="Remove Offer"
+                                        variant="destructive-text"
+                                        icon-name="utility:delete"
+                                        onclick={removeOffer}>
+                                    </lightning-button>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- ACTION BUTTONS SECTION -->
+                        <div class="buttonSection slds-m-top_medium">
+                            <lightning-button
+                                label="Apply Offer"
+                                variant="brand-outline"
+                                icon-name="utility:tags"
+                                class="pos-action-btn"
+                                onclick={openOfferPopup}>
+                            </lightning-button>
+
+                            <lightning-button
+                                label="Create Order"
+                                variant="success"
+                                icon-name="utility:check"
+                                class="pos-action-btn"
+                                onclick={handleCreateOrder}>
+                            </lightning-button>
+
+                            <lightning-button
+                                label="Generate Invoice"
+                                variant="brand"
+                                icon-name="utility:file"
+                                class="pos-action-btn"
+                                onclick={generateInvoice}>
+                            </lightning-button>
+                        </div>
+
+                        <c-offer-lookup
+                            amount={subTotal}
+                            onofferselected={handleOfferSelected}>
+                        </c-offer-lookup>
+
+                    </div>
+                </div>
+
+            </lightning-layout-item>
+
+        </lightning-layout>
+    </div>
+
+    <!-- RECENT ORDERS MODAL -->
+    <template if:true={isRecentOrdersOpen}>
+        <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open slds-modal_medium" aria-modal="true">
+            <div class="slds-modal__container">
+
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse" title="Close" onclick={handleCloseRecentOrders}>
+                        <lightning-icon icon-name="utility:close" alternative-text="close" variant="inverse" size="small"></lightning-icon>
+                    </button>
+                    <h2 class="slds-modal__title slds-hyphenate">Recent 20 Orders — {selectedOutletName}</h2>
+                </header>
+
+                <div class="slds-modal__content slds-p-around_medium">
+                    <div class="slds-m-bottom_medium">
+                        <lightning-input
+                            type="search"
+                            label="Filter by Customer Name"
+                            placeholder="Type customer name to filter..."
+                            value={recentOrderCustomerSearchKey}
+                            onchange={handleRecentOrderCustomerSearch}>
+                        </lightning-input>
+                    </div>
+
+                    <template if:true={isLoadingRecentOrders}>
+                        <div class="slds-align_absolute-center slds-p-around_large">
+                            <lightning-spinner alternative-text="Loading Recent Orders" size="medium"></lightning-spinner>
+                        </div>
+                    </template>
+
+                    <template if:false={isLoadingRecentOrders}>
+                        <template if:true={recentOrders.length}>
+                            <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
+                                <thead>
+                                    <tr class="slds-line-height_reset">
+                                        <th scope="col"><div class="slds-truncate">Order #</div></th>
+                                        <th scope="col"><div class="slds-truncate">Customer</div></th>
+                                        <th scope="col"><div class="slds-truncate">Total Amount</div></th>
+                                        <th scope="col"><div class="slds-truncate">Date</div></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template for:each={recentOrders} for:item="ord">
+                                        <tr key={ord.Id}>
+                                            <td><span class="pos-order-no">{ord.Name}</span></td>
+                                            <td>{ord.CustomerName}</td>
+                                            <td class="font-weight-bold">₹ {ord.TotalAmount}</td>
+                                            <td>{ord.CreatedDate}</td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </template>
+
+                        <template if:false={recentOrders.length}>
+                            <div class="slds-text-align_center slds-p-around_medium slds-text-color_weak">
+                                No recent orders found.
+                            </div>
+                        </template>
+                    </template>
+                </div>
+
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Close" variant="neutral" onclick={handleCloseRecentOrders}></lightning-button>
+                </footer>
+
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+</template>

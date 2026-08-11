@@ -1,0 +1,57 @@
+.leftPanel{
+
+    min-height:700px;
+
+    border-right:1px solid #ddd;
+
+    padding-right:15px;
+
+}
+
+.invoicePanel{
+
+    min-height:700px;
+
+}
+
+.productCard{
+
+    display:flex;
+
+    justify-content:space-between;
+
+    align-items:center;
+
+    padding:12px;
+
+    margin-bottom:12px;
+
+    border:1px solid #ddd;
+
+    border-radius:8px;
+
+    background:white;
+
+}
+
+.productCard:hover{
+
+    background:#f3f3f3;
+
+}
+
+.productInfo h3{
+
+    font-size:16px;
+
+    font-weight:bold;
+
+}
+
+.totals{
+
+    text-align:right;
+
+    font-size:18px;
+
+}

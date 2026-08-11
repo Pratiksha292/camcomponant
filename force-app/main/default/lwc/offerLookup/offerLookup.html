@@ -1,0 +1,135 @@
+<template>
+
+    <template if:true={showModal}>
+
+        <section
+            class="slds-modal slds-fade-in-open"
+            role="dialog">
+
+            <div class="slds-modal__container">
+
+                <!-- Header -->
+
+                <header class="slds-modal__header">
+
+                    <h2 class="slds-text-heading_medium">
+
+                        Available Offers
+
+                    </h2>
+
+                </header>
+
+                <!-- Body -->
+
+                <div class="slds-modal__content slds-p-around_medium">
+
+                    <template if:true={offers.length}>
+
+                        <template
+                            for:each={offers}
+                            for:item="offer">
+
+                            <div
+                                key={offer.Id}
+                                class="offerCard">
+
+                                <lightning-input
+                                    type="radio"
+                                    name="offer"
+                                    value={offer.Id}
+                                    checked={offer.selected}
+                                    onchange={selectOffer}>
+                                </lightning-input>
+
+                                <div class="offerBody">
+
+                                    <div class="offerName">
+
+                                        {offer.Name}
+
+                                    </div>
+
+                                    <div>
+
+                                        Type :
+                                        {offer.DiscountType__c}
+
+                                    </div>
+
+                                    <div>
+
+                                        Percentage :
+                                        {offer.Discount__c} %
+
+                                    </div>
+
+                                    <div>
+
+                                        Flat Discount :
+                                        ₹ {offer.DiscountValue__c}
+
+                                    </div>
+
+                                    <div>
+
+                                        Minimum Purchase :
+                                        ₹ {offer.Minimum_PurchaseAmount__c}
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </template>
+
+                    </template>
+
+                    <template if:false={offers.length}>
+
+                        <div class="slds-text-align_center">
+
+                            No Offer Available
+
+                        </div>
+
+                    </template>
+
+                </div>
+
+                <!-- Footer -->
+
+                <footer class="slds-modal__footer">
+
+                    <lightning-button
+
+                        label="Cancel"
+
+                        onclick={closePopup}>
+
+                    </lightning-button>
+
+                    &nbsp;
+
+                    <lightning-button
+
+                        variant="brand"
+
+                        label="Apply"
+
+                        onclick={applyOffer}>
+
+                    </lightning-button>
+
+                </footer>
+
+            </div>
+
+        </section>
+
+        <div class="slds-backdrop slds-backdrop_open"></div>
+
+    </template>
+
+</template>

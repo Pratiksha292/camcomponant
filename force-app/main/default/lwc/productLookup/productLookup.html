@@ -1,0 +1,132 @@
+<template>
+
+    <div class="searchContainer">
+
+        <lightning-input
+            type="search"
+            label="Search Product"
+            placeholder="Search product..."
+            value={searchKey}
+            onchange={handleSearch}>
+        </lightning-input>
+
+    </div>
+
+    <template if:true={isLoading}>
+
+        <lightning-spinner
+            alternative-text="Loading"
+            size="small">
+        </lightning-spinner>
+
+    </template>
+
+    <template if:true={hasProducts}>
+
+        <template
+            for:each={products}
+            for:item="product">
+
+            <div
+                key={product.inventoryId}
+                class="productCard">
+
+                <div class="productInfo">
+
+                    <div class="productName">
+
+                        {product.productName}
+
+                    </div>
+
+                    <div class="productVariant">
+
+                        {product.size}
+                        {product.colour}
+
+                    </div>
+
+                    <div class="productPrice">
+
+                        ₹ {product.mrp}
+
+                    </div>
+
+                    <div class="productStock">
+
+                        Available :
+                        {product.quantityAvailable}
+
+                    </div>
+
+                </div>
+
+                <!-- Product Not Added -->
+
+                <template if:false={product.qty}>
+
+                    <lightning-button
+
+                        label="Add"
+
+                        variant="brand"
+
+                        data-id={product.inventoryId}
+
+                        onclick={addProduct}>
+
+                    </lightning-button>
+
+                </template>
+
+                <!-- Product Already Added -->
+
+                <template if:true={product.qty}>
+
+                    <div class="qtyBox">
+
+                        <button
+                            class="qtyBtn"
+                            data-id={product.inventoryId}
+                            onclick={decreaseQty}>
+
+                            -
+
+                        </button>
+
+                        <span class="qtyNumber">
+
+                            {product.qty}
+
+                        </span>
+
+                        <button
+                            class="qtyBtn"
+                            data-id={product.inventoryId}
+                            onclick={increaseQty}>
+
+                            +
+
+                        </button>
+
+                    </div>
+
+                </template>
+
+            </div>
+
+        </template>
+
+    </template>
+
+    <template if:true={noProducts}>
+
+        <div class="emptyMessage">
+
+            No Products Found
+
+        </div>
+
+    </template>
+
+</template>
