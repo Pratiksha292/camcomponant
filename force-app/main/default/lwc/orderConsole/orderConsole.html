@@ -98,6 +98,27 @@
                     </div>
                 </div>
 
+                <!-- TODAY'S ORDERED PRODUCTS -->
+                <div class="pos-card slds-m-bottom_medium">
+                    <div class="pos-card-header">
+                        <lightning-icon
+                            icon-name="utility:product"
+                            size="x-small"
+                            class="slds-m-right_x-small">
+                        </lightning-icon>
+                        <span class="pos-card-title">
+                            Today's Ordered Products
+                        </span>
+                    </div>
+
+                    <div class="pos-card-body">
+                        <c-todays-orders
+                            outlet-id={selectedOutletId}
+                            onproductselected={handleProductSelected}>
+                        </c-todays-orders>
+                    </div>
+                </div>
+
                 <!-- CATALOG SEARCH -->
                 <div class="pos-card">
                     <div class="pos-card-header">
@@ -116,10 +137,14 @@
                     </div>
                 </div>
 
+                <c-barcode-scanner
+                    onbarcodescanned={handleBarcodeScanned}>
+                </c-barcode-scanner>
+
             </lightning-layout-item>
 
-            <!-- ================= RIGHT PANEL ================= -->
-            <lightning-layout-item size="12" large-device-size="5" padding="around-small">
+            <!-- ================= RIGHT PANEL (BILLING CENTER) ================= -->
+            <lightning-layout-item size="12" large-device-size="5" padding="around-small" data-id="billing-center">
 
                 <div class="pos-card pos-invoice-card">
 
@@ -293,6 +318,19 @@
             </lightning-layout-item>
 
         </lightning-layout>
+
+        <!-- RETURN / EXCHANGE MODAL -->
+        <template if:true={showReturnExchange}>
+            <c-return-exchange
+                order-id={selectedReturnOrderId}
+                customer-id={selectedReturnCustomerId}
+                outlet-id={selectedReturnOutletId}
+                is-open={showReturnExchange}
+                onclose={handleCloseReturnExchange}
+                onreturnprocessed={handleReturnProcessed}>
+            </c-return-exchange>
+        </template>
+
     </div>
 
     <!-- RECENT ORDERS MODAL -->
@@ -333,6 +371,7 @@
                                         <th scope="col"><div class="slds-truncate">Customer</div></th>
                                         <th scope="col"><div class="slds-truncate">Total Amount</div></th>
                                         <th scope="col"><div class="slds-truncate">Date</div></th>
+                                        <th scope="col"><div class="slds-truncate">Action</div></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -342,6 +381,14 @@
                                             <td>{ord.CustomerName}</td>
                                             <td class="font-weight-bold">₹ {ord.TotalAmount}</td>
                                             <td>{ord.CreatedDate}</td>
+                                            <td>
+                                                <lightning-button
+                                                    label="Return / Exchange"
+                                                    variant="brand-outline"
+                                                    data-id={ord.Id}
+                                                    onclick={handleReturnExchange}>
+                                                </lightning-button>
+                                            </td>
                                         </tr>
                                     </template>
                                 </tbody>

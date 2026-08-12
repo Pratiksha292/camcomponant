@@ -1,0 +1,87 @@
+<template>
+
+    <template if:true={isLoading}>
+
+        <lightning-spinner
+            alternative-text="Loading today's products"
+            size="small">
+        </lightning-spinner>
+
+    </template>
+
+
+    <template if:true={products.length}>
+
+        <div class="productGrid">
+
+            <template
+                for:each={products}
+                for:item="product">
+
+                <div
+                    key={product.inventoryId}
+                    class="todayProduct">
+
+                    <div class="productIcon">
+
+                        <lightning-icon
+                            icon-name="utility:product"
+                            size="small">
+                        </lightning-icon>
+
+                    </div>
+
+
+                    <div class="productInfo">
+
+                        <div class="productType">
+                            PRODUCT
+                        </div>
+
+                        <div class="productName">
+                            {product.productName}
+                        </div>
+
+                        <div class="productVariant">
+                            {product.size}
+                            {product.colour}
+                        </div>
+
+                        <div class="productPrice">
+                            ₹ {product.mrp}
+                        </div>
+
+                    </div>
+
+
+                    <lightning-button
+                        label="Add"
+                        variant="brand"
+                        data-id={product.inventoryId}
+                        onclick={handleAdd}>
+                    </lightning-button>
+
+                </div>
+
+            </template>
+
+        </div>
+
+    </template>
+
+
+    <template if:false={products.length}>
+
+        <template if:false={isLoading}>
+
+            <div class="emptyMessage">
+
+                No products ordered today.
+
+            </div>
+
+        </template>
+
+    </template>
+
+</template>

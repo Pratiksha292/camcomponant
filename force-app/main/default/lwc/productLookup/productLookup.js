@@ -28,6 +28,8 @@ export default class ProductLookup extends LightningElement {
 
             this.products = [];
 
+            this.groupedProducts = [];
+
         }
     }
 
@@ -70,9 +72,16 @@ export default class ProductLookup extends LightningElement {
 
     @track searchKey = '';
 
+    // Flat list exactly as returned by Apex (1 row per variant)
     @track products = [];
 
+    // Products grouped by productId, for the title/expand UI
+    @track groupedProducts = [];
+
     @track isLoading = false;
+
+    // Keeps track of which product titles are expanded (by productId)
+    expandedProductIds = new Set();
 
 
     /*
@@ -86,6 +95,8 @@ export default class ProductLookup extends LightningElement {
         if (!this.outletId) {
 
             this.products = [];
+
+            this.groupedProducts = [];
 
             return;
 
@@ -117,6 +128,8 @@ export default class ProductLookup extends LightningElement {
             );
 
             this.products = [];
+
+            this.groupedProducts = [];
 
             this.isLoading = false;
 
@@ -156,6 +169,8 @@ export default class ProductLookup extends LightningElement {
 
             this.products = [];
 
+            this.groupedProducts = [];
+
             return;
 
         }
@@ -187,6 +202,8 @@ export default class ProductLookup extends LightningElement {
 
             this.products = [];
 
+            this.groupedProducts = [];
+
             this.isLoading = false;
 
         });
@@ -197,6 +214,8 @@ export default class ProductLookup extends LightningElement {
     /*
     =====================================================
     UPDATE PRODUCT QUANTITY
+    (also rebuilds the grouped view any time the flat
+    product list or the cart changes)
     =====================================================
     */
 
@@ -229,6 +248,107 @@ export default class ProductLookup extends LightningElement {
 
         });
 
+        this.buildGroupedProducts();
+
+    }
+
+
+    /*
+    =====================================================
+    BUILD GROUPED PRODUCTS
+    Collapses the flat, per-variant rows coming back from
+    Apex into one entry per product, each carrying its own
+    list of variants (size / colour) underneath it.
+    =====================================================
+    */
+
+    buildGroupedProducts() {
+
+        const groupMap = new Map();
+
+        (this.products || []).forEach(variant => {
+
+            const key = variant.productId;
+
+            if (!groupMap.has(key)) {
+
+                groupMap.set(key, {
+
+                    productId: key,
+
+                    productName: variant.productName,
+
+                    mrp: variant.mrp,
+
+                    variants: [],
+
+                    totalQtyInCart: 0
+
+                });
+
+            }
+
+            const group = groupMap.get(key);
+
+            group.variants.push(variant);
+
+            group.totalQtyInCart += (variant.qty || 0);
+
+        });
+
+        this.groupedProducts = Array.from(groupMap.values()).map(group => {
+
+            const isExpanded = this.expandedProductIds.has(group.productId);
+
+            const variantCount = group.variants.length;
+
+            return {
+
+                ...group,
+
+                isExpanded,
+
+                chevronIcon: isExpanded
+                    ? 'utility:chevronup'
+                    : 'utility:chevrondown',
+
+                variantCountLabel: variantCount + (
+                    variantCount > 1
+                        ? ' variants'
+                        : ' variant'
+                ),
+
+                hasQtyInCart: group.totalQtyInCart > 0
+
+            };
+
+        });
+
+    }
+
+
+    /*
+    =====================================================
+    TOGGLE PRODUCT (expand / collapse variants)
+    =====================================================
+    */
+
+    toggleProduct(event) {
+
+        const productId = event.currentTarget.dataset.id;
+
+        if (this.expandedProductIds.has(productId)) {
+
+            this.expandedProductIds.delete(productId);
+
+        } else {
+
+            this.expandedProductIds.add(productId);
+
+        }
+
+        this.buildGroupedProducts();
+
     }
 
 
@@ -239,6 +359,9 @@ export default class ProductLookup extends LightningElement {
     */
 
     addProduct(event) {
+
+        // Prevent the click from also toggling the product title
+        event.stopPropagation();
 
         const inventoryId =
             event.currentTarget.dataset.id;
@@ -283,6 +406,8 @@ export default class ProductLookup extends LightningElement {
 
     increaseQty(event) {
 
+        event.stopPropagation();
+
         this.dispatchEvent(
 
             new CustomEvent(
@@ -310,6 +435,8 @@ export default class ProductLookup extends LightningElement {
     */
 
     decreaseQty(event) {
+
+        event.stopPropagation();
 
         this.dispatchEvent(
 
@@ -355,6 +482,8 @@ export default class ProductLookup extends LightningElement {
 
             this.products = [];
 
+            this.groupedProducts = [];
+
         }
 
     }
@@ -368,8 +497,8 @@ export default class ProductLookup extends LightningElement {
 
     get hasProducts() {
 
-        return this.products &&
-               this.products.length > 0;
+        return this.groupedProducts &&
+               this.groupedProducts.length > 0;
 
     }
 
@@ -378,7 +507,7 @@ export default class ProductLookup extends LightningElement {
 
         return !this.isLoading &&
                this.outletId &&
-               this.products.length === 0;
+               this.groupedProducts.length === 0;
 
     }
 

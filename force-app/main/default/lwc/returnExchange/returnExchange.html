@@ -1,0 +1,269 @@
+<template>
+
+    <template if:true={isOpen}>
+
+        <section
+            role="dialog"
+            tabindex="-1"
+            aria-modal="true"
+            class="slds-modal slds-fade-in-open">
+
+            <div class="slds-modal__container">
+
+                <!-- Header -->
+                <header class="slds-modal__header">
+
+                    <button
+                        class="slds-button slds-button_icon slds-modal__close"
+                        title="Close"
+                        onclick={close}>
+
+                        <lightning-icon
+                            icon-name="utility:close"
+                            size="small"
+                            alternative-text="Close">
+                        </lightning-icon>
+
+                    </button>
+
+                    <h2 class="slds-modal__title">
+                        Return / Exchange
+                    </h2>
+
+                </header>
+
+
+                <!-- Body -->
+                <div class="slds-modal__content slds-p-around_medium">
+
+                    <!-- Loading -->
+                    <template if:true={isLoading}>
+
+                        <div class="loadingContainer">
+
+                            <lightning-spinner
+                                alternative-text="Processing"
+                                size="medium">
+                            </lightning-spinner>
+
+                        </div>
+
+                    </template>
+
+
+                    <template if:false={isLoading}>
+
+                        <!-- MODE SELECTION -->
+
+                        <template if:true={showModeSelection}>
+
+                            <div class="slds-text-align_center">
+
+                                <p class="slds-text-heading_small slds-m-bottom_medium">
+                                    What would you like to process?
+                                </p>
+
+                                <div class="slds-grid slds-grid_align-center slds-gutters">
+
+                                    <div class="slds-col">
+
+                                        <lightning-button
+                                            label="Return"
+                                            variant="brand"
+                                            icon-name="utility:undo"
+                                            onclick={handleReturn}>
+                                        </lightning-button>
+
+                                    </div>
+
+                                    <div class="slds-col">
+
+                                        <lightning-button
+                                            label="Exchange"
+                                            variant="brand-outline"
+                                            icon-name="utility:replace"
+                                            onclick={handleExchange}>
+                                        </lightning-button>
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </template>
+
+
+                        <!-- RETURN MODE -->
+
+                        <template if:true={isReturnMode}>
+
+                            <div class="slds-m-bottom_medium">
+
+                                <h3 class="slds-text-heading_small">
+                                    Select Products to Return
+                                </h3>
+
+                                <p class="slds-text-color_weak slds-m-top_x-small">
+                                    Select the quantity you want to return.
+                                </p>
+
+                            </div>
+
+
+                            <template if:true={hasOrderLines}>
+
+                                <template
+                                    for:each={returnOrderLines}
+                                    for:item="line">
+
+                                    <div
+                                        key={line.id}
+                                        class="returnLine">
+
+                                        <!-- Product -->
+
+                                        <div class="returnProduct">
+
+                                            <div class="returnProductName">
+                                                {line.productName}
+                                            </div>
+
+                                            <div class="returnVariant">
+                                                {line.variantName}
+                                            </div>
+
+                                            <div class="returnInfo">
+
+                                                Purchased:
+                                                {line.originalQuantity}
+
+                                                &nbsp; | &nbsp;
+
+                                                Unit Price:
+                                                ₹ {line.unitPrice}
+
+                                            </div>
+
+                                        </div>
+
+
+                                        <!-- Quantity -->
+
+                                        <div class="returnQuantity">
+
+                                            <lightning-input
+                                                type="number"
+                                                label="Return Quantity"
+                                                min="0"
+                                                max={line.maxReturnQuantity}
+                                                value={line.returnQuantity}
+                                                data-id={line.id}
+                                                data-field="returnQuantity"
+                                                onchange={handleQuantityChange}>
+                                            </lightning-input>
+
+                                        </div>
+
+
+                                        <!-- Reason -->
+
+                                        <div class="returnReason">
+
+                                            <lightning-input
+                                                type="text"
+                                                label="Reason"
+                                                placeholder="Reason for return"
+                                                value={line.reason}
+                                                data-id={line.id}
+                                                data-field="reason"
+                                                onchange={handleReasonChange}>
+                                            </lightning-input>
+
+                                        </div>
+
+                                    </div>
+
+                                </template>
+
+                            </template>
+
+
+                            <template if:false={hasOrderLines}>
+
+                                <div class="slds-text-align_center slds-p-around_large">
+
+                                    <p>
+                                        No products found for this order.
+                                    </p>
+
+                                </div>
+
+                            </template>
+
+                        </template>
+
+
+                        <!-- EXCHANGE MODE -->
+
+                        <template if:true={isExchangeMode}>
+
+                            <div class="slds-text-align_center slds-p-around_large">
+
+                                <lightning-icon
+                                    icon-name="utility:replace"
+                                    size="medium">
+                                </lightning-icon>
+
+                                <h3 class="slds-text-heading_medium slds-m-top_small">
+                                    Exchange Product
+                                </h3>
+
+                                <p class="slds-m-top_small">
+                                    Exchange functionality will be implemented next.
+                                </p>
+
+                            </div>
+
+                        </template>
+
+                    </template>
+
+                </div>
+
+
+                <!-- Footer -->
+
+                <footer class="slds-modal__footer">
+
+                    <lightning-button
+                        label="Cancel"
+                        variant="neutral"
+                        onclick={close}>
+                    </lightning-button>
+
+
+                    <template if:true={isReturnMode}>
+
+                        <lightning-button
+                            class="processButton"
+                            label="Process Return"
+                            variant="brand"
+                            onclick={handleProcessReturn}
+                            disabled={isLoading}>
+                        </lightning-button>
+
+                    </template>
+
+                </footer>
+
+            </div>
+
+        </section>
+
+
+        <div class="slds-backdrop slds-backdrop_open"></div>
+
+    </template>
+
+</template>

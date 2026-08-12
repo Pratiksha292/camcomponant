@@ -2,15 +2,13 @@ import { LightningElement, track } from 'lwc';
 import { NavigationMixin } from 'lightning/navigation';
 import searchOutlet from '@salesforce/apex/OrderConsoleController.searchOutlet';
 import createOrderApex from '@salesforce/apex/OrderCreationController.createOrder';
-import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getRecentOrders from '@salesforce/apex/OrderConsoleController.getRecentOrders';
+import findProductByBarcode from '@salesforce/apex/ScanBarcodeController.findProductByBarcode';
+import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
 export default class OrderConsole extends NavigationMixin(LightningElement) {
-
-    // Id of the order most recently created (used by Generate Invoice)
     createdOrderId = null;
 
-    // Order Details
     orderNumber = 'ORD-00025';
     invoiceNumber = 'INV-00025';
     today = new Date().toLocaleDateString();
@@ -20,24 +18,25 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
     selectedCustomerId = null;
     selectedCustomerName = '';
 
-    // Outlet Lookup
+    // Outlet
     @track outletSearchKey = '';
     @track outlets = [];
-
     selectedOutletId = null;
     selectedOutletName = '';
 
-    // Recent Orders Modal State
+    // Recent orders
     @track isRecentOrdersOpen = false;
     @track recentOrders = [];
     @track isLoadingRecentOrders = false;
     @track recentOrderCustomerSearchKey = '';
 
-    /*
-    ==================================
-    INVOICE SUMMARY
-    ==================================
-    */
+    // Return / Exchange
+    @track showReturnExchange = false;
+    @track selectedReturnOrderId = null;
+    @track selectedReturnCustomerId = null;
+    @track selectedReturnOutletId = null;
+
+    // Invoice
     subTotal = 0;
     gst = 0;
     grossTotal = 0;
@@ -46,14 +45,10 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
     totalDiscount = 0;
     grandTotal = 0;
 
-    // Selected Products
+    // Cart
     @track selectedProducts = [];
 
-    /*
-    ==================================
-    OFFER
-    ==================================
-    */
+    // Offer
     selectedOfferId = null;
     selectedOfferName = '';
     selectedOfferType = '';
@@ -64,16 +59,9 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
         this.calculateTotals();
     }
 
-    /*
-    ============================
-    CUSTOMER SELECTED
-    ============================
-    */
     handleCustomerSelected(event) {
-        console.log('--- CUSTOMER SELECTION EVENT LOG ---');
-        console.log('Raw Detail:', JSON.stringify(event.detail));
-
         if (!event.detail) {
+            this.selectedCustomer = null;
             this.selectedCustomerId = null;
             this.selectedCustomerName = '';
             return;
@@ -81,29 +69,22 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
 
         if (typeof event.detail === 'string') {
             this.selectedCustomerId = event.detail;
-        } else if (typeof event.detail === 'object') {
+        } else {
             this.selectedCustomer = event.detail;
-            this.selectedCustomerId = 
-                event.detail.Id || 
-                event.detail.id || 
-                event.detail.value || 
-                event.detail.recordId || 
+            this.selectedCustomerId =
+                event.detail.Id ||
+                event.detail.id ||
+                event.detail.value ||
+                event.detail.recordId ||
                 null;
 
-            this.selectedCustomerName = 
-                event.detail.Name || 
-                event.detail.name || 
+            this.selectedCustomerName =
+                event.detail.Name ||
+                event.detail.name ||
                 '';
         }
-
-        console.log('Extracted Customer ID:', this.selectedCustomerId);
     }
 
-    /*
-    ============================
-    OUTLET SEARCH
-    ============================
-    */
     handleOutletSearch(event) {
         this.outletSearchKey = event.target.value;
 
@@ -115,23 +96,19 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
         searchOutlet({
             searchText: this.outletSearchKey
         })
-        .then(result => {
-            this.outlets = result;
-        })
-        .catch(error => {
-            console.error(error);
-        });
+            .then(result => {
+                this.outlets = result || [];
+            })
+            .catch(error => {
+                console.error('Outlet search error:', error);
+            });
     }
 
-    /*
-    ============================
-    SELECT OUTLET
-    ============================
-    */
     selectOutlet(event) {
         this.selectedOutletId = event.currentTarget.dataset.id;
+
         const outlet = this.outlets.find(
-            x => x.Id === this.selectedOutletId
+            item => item.Id === this.selectedOutletId
         );
 
         if (outlet) {
@@ -140,55 +117,291 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
         }
 
         this.outlets = [];
-        console.log('Outlet Selected:', this.selectedOutletId);
+    }
+
+    async handleBarcodeScanned(event) {
+        const barcode = event.detail;
+
+        if (!barcode) {
+            this.showToast(
+                'Barcode Missing',
+                'Barcode was not received.',
+                'warning'
+            );
+            return;
+        }
+
+        if (!this.selectedOutletId) {
+            this.showToast(
+                'Select Outlet',
+                'Please select an Outlet before scanning.',
+                'warning'
+            );
+            return;
+        }
+
+        try {
+            const product = await findProductByBarcode({
+                outletId: this.selectedOutletId,
+                barcode: barcode
+            });
+
+            if (!product) {
+                this.showToast(
+                    'Product Not Found',
+                    `Barcode: ${barcode} - Product was not found in selected outlet.`,
+                    'info'
+                );
+                return;
+            }
+
+            if (
+                !product.inventoryId ||
+                !product.productId ||
+                !product.variantId
+            ) {
+                this.showToast(
+                    'Invalid Product',
+                    'Barcode product is missing required IDs.',
+                    'error'
+                );
+                return;
+            }
+
+            this.handleProductSelected({
+                detail: product
+            });
+
+            this.showToast(
+                'Product Added',
+                `${product.productName} added to cart.`,
+                'success'
+            );
+
+            this.scrollToBillingCenter();
+        } catch (error) {
+            console.error('Barcode Apex Error:', error);
+
+            this.showToast(
+                'Barcode Apex Error',
+                error?.body?.message ||
+                    error?.message ||
+                    'Unknown error while finding barcode product.',
+                'error'
+            );
+        }
+    }
+
+    scrollToBillingCenter() {
+        const billingPanel =
+            this.template.querySelector('[data-id="billing-center"]') ||
+            this.template.querySelector('.right-panel') ||
+            this.template.querySelector('.cart-container');
+
+        if (billingPanel) {
+            billingPanel.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start'
+            });
+        }
+    }
+
+    showToast(title, message, variant) {
+        this.dispatchEvent(
+            new ShowToastEvent({
+                title,
+                message,
+                variant
+            })
+        );
     }
 
     handleProductSelected(event) {
-        const product = event.detail;
-        const existing = this.selectedProducts.find(
-            item => item.inventoryId === product.inventoryId
+        const rawProduct = event.detail;
+
+        if (!rawProduct) {
+            this.showToast(
+                'Product Missing',
+                'Product information was not received.',
+                'error'
+            );
+            return;
+        }
+
+        const inventoryId =
+            rawProduct.inventoryId ||
+            rawProduct.inventoryID ||
+            rawProduct.InventoryId;
+
+        const productId =
+            rawProduct.productId ||
+            rawProduct.productID ||
+            rawProduct.ProductId;
+
+        const variantId =
+            rawProduct.variantId ||
+            rawProduct.variantID ||
+            rawProduct.Product_Varient__c;
+
+        const productName =
+            rawProduct.productName ||
+            rawProduct.name ||
+            '';
+
+        const size = rawProduct.size || '';
+
+        const colour =
+            rawProduct.colour ||
+            rawProduct.color ||
+            '';
+
+        const price = Number(
+            rawProduct.mrp ??
+            rawProduct.price ??
+            0
         );
 
-        if (existing) {
-            if (existing.qty < existing.quantityAvailable) {
-                existing.qty++;
-                existing.total = existing.qty * existing.price;
+        const quantityAvailable = Number(
+            rawProduct.quantityAvailable ??
+            rawProduct.quantity ??
+            0
+        );
+
+        const barcode = rawProduct.barcode || null;
+
+        if (!inventoryId) {
+            this.showToast(
+                'Invalid Product',
+                'Inventory ID is missing.',
+                'error'
+            );
+            return;
+        }
+
+        if (!productId) {
+            this.showToast(
+                'Invalid Product',
+                'Product ID is missing.',
+                'error'
+            );
+            return;
+        }
+
+        if (!variantId) {
+            this.showToast(
+                'Invalid Product',
+                'Product Variant ID is missing.',
+                'error'
+            );
+            return;
+        }
+
+        if (!productName) {
+            this.showToast(
+                'Invalid Product',
+                'Product name is missing.',
+                'error'
+            );
+            return;
+        }
+
+        if (!price || price <= 0 || Number.isNaN(price)) {
+            this.showToast(
+                'Invalid Product',
+                'Product MRP is missing or invalid.',
+                'error'
+            );
+            return;
+        }
+
+        const existingIndex = this.selectedProducts.findIndex(
+            item => item.inventoryId === inventoryId
+        );
+
+        if (existingIndex !== -1) {
+            const updatedProducts = [...this.selectedProducts];
+            const existing = updatedProducts[existingIndex];
+
+            const currentQty = Number(existing.qty) || 0;
+            const newQty = currentQty + 1;
+
+            if (
+                quantityAvailable > 0 &&
+                newQty > quantityAvailable
+            ) {
+                this.showToast(
+                    'Stock Limit',
+                    `Only ${quantityAvailable} item(s) available.`,
+                    'warning'
+                );
+                return;
             }
-            this.selectedProducts = [...this.selectedProducts];
-        } else {
-            const row = {
-                inventoryId: product.inventoryId,
-                productId: product.productId,
-                variantId: product.variantId,
-                name: product.productName,
-                variant: product.size + ' ' + product.colour,
-                size: product.size,
-                colour: product.colour,
-                qty: 1,
-                price: product.mrp,
-                total: product.mrp,
-                quantityAvailable: product.quantityAvailable
+
+            updatedProducts[existingIndex] = {
+                ...existing,
+                qty: newQty,
+                total: newQty * Number(existing.price)
             };
 
-            this.selectedProducts = [
-                ...this.selectedProducts,
-                row
-            ];
+            this.selectedProducts = updatedProducts;
+            this.calculateTotals();
+            return;
         }
+
+        const cartProduct = {
+            inventoryId,
+            productId,
+            variantId,
+            name: productName,
+            size,
+            colour,
+            variant: `${size} ${colour}`.trim(),
+            price,
+            qty: 1,
+            total: price,
+            quantityAvailable,
+            barcode
+        };
+
+        this.selectedProducts = [
+            ...this.selectedProducts,
+            cartProduct
+        ];
 
         this.calculateTotals();
     }
 
     handleIncreaseQty(event) {
         const inventoryId = event.detail;
+
         this.selectedProducts = this.selectedProducts.map(item => {
-            if (item.inventoryId === inventoryId) {
-                if (item.qty < item.quantityAvailable) {
-                    item.qty += 1;
-                    item.total = item.qty * item.price;
-                }
+            if (item.inventoryId !== inventoryId) {
+                return item;
             }
-            return item;
+
+            const currentQty = Number(item.qty) || 0;
+            const available = Number(item.quantityAvailable) || 0;
+
+            if (
+                available > 0 &&
+                currentQty >= available
+            ) {
+                this.showToast(
+                    'Stock Limit',
+                    `Only ${available} item(s) available.`,
+                    'warning'
+                );
+                return item;
+            }
+
+            const newQty = currentQty + 1;
+            const price = Number(item.price) || 0;
+
+            return {
+                ...item,
+                qty: newQty,
+                total: newQty * price
+            };
         });
 
         this.calculateTotals();
@@ -196,36 +409,58 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
 
     handleDecreaseQty(event) {
         const inventoryId = event.detail;
+
         this.selectedProducts = this.selectedProducts
             .map(item => {
-                if (item.inventoryId === inventoryId) {
-                    item.qty--;
-                    item.total = item.qty * item.price;
+                if (item.inventoryId !== inventoryId) {
+                    return item;
                 }
-                return item;
+
+                const newQty = (Number(item.qty) || 0) - 1;
+                const price = Number(item.price) || 0;
+
+                return {
+                    ...item,
+                    qty: newQty,
+                    total: newQty * price
+                };
             })
             .filter(item => item.qty > 0);
 
         this.calculateTotals();
     }
 
-    /*
-    ==================================
-    OFFER SELECTED
-    ==================================
-    */
     handleOfferSelected(event) {
         const offer = event.detail;
+
+        if (!offer) {
+            return;
+        }
+
         this.selectedOfferId = offer.Id;
         this.selectedOfferName = offer.Name;
         this.selectedOfferType = offer.DiscountType__c;
 
         if (offer.DiscountType__c === 'Percentage') {
-            this.offerDiscount = (this.subTotal * offer.Discount__c) / 100;
-            this.selectedOfferValue = offer.Discount__c + '%';
+            const percentage =
+                Number(offer.Discount__c) || 0;
+
+            this.offerDiscount = Number(
+                (
+                    this.subTotal *
+                    percentage /
+                    100
+                ).toFixed(2)
+            );
+
+            this.selectedOfferValue =
+                `${percentage}%`;
         } else {
-            this.offerDiscount = offer.DiscountValue__c;
-            this.selectedOfferValue = '₹ ' + offer.DiscountValue__c;
+            this.offerDiscount =
+                Number(offer.DiscountValue__c) || 0;
+
+            this.selectedOfferValue =
+                `₹ ${this.offerDiscount}`;
         }
 
         this.calculateTotals();
@@ -237,160 +472,277 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
         this.selectedOfferType = '';
         this.selectedOfferValue = '';
         this.offerDiscount = 0;
+
         this.calculateTotals();
     }
 
     openOfferPopup() {
-        this.template
-            .querySelector('c-offer-lookup')
-            .openOffers();
+        const offerLookup =
+            this.template.querySelector('c-offer-lookup');
+
+        if (offerLookup) {
+            offerLookup.openOffers();
+        }
     }
 
-    /*
-    ==================================
-    TOTAL CALCULATION
-    ==================================
-    */
     calculateTotals() {
         let subTotal = 0;
+
         this.selectedProducts.forEach(item => {
+            const qty = Number(item.qty) || 0;
+            const price = Number(item.price) || 0;
+
+            item.total = qty * price;
             subTotal += item.total;
         });
-        this.subTotal = subTotal;
 
-        this.gst = Number((this.subTotal * 0.18).toFixed(2));
-        this.grossTotal = this.subTotal + this.gst;
-        this.totalDiscount = this.offerDiscount + this.manualDiscount;
+        this.subTotal = Number(subTotal.toFixed(2));
+
+        this.gst = Number(
+            (this.subTotal * 0.18).toFixed(2)
+        );
+
+        this.grossTotal = Number(
+            (this.subTotal + this.gst).toFixed(2)
+        );
+
+        const offerDiscount =
+            Number(this.offerDiscount) || 0;
+
+        const manualDiscount =
+            Number(this.manualDiscount) || 0;
+
+        this.totalDiscount = Number(
+            (
+                offerDiscount +
+                manualDiscount
+            ).toFixed(2)
+        );
 
         if (this.totalDiscount > this.grossTotal) {
             this.totalDiscount = this.grossTotal;
         }
 
         this.grandTotal = Number(
-            (this.grossTotal - this.totalDiscount).toFixed(2)
+            Math.max(
+                0,
+                this.grossTotal -
+                this.totalDiscount
+            ).toFixed(2)
         );
     }
 
     async handleCreateOrder() {
-        console.log('--- BEFORE CREATE ORDER CALL ---');
-        console.log('selectedCustomerId:', this.selectedCustomerId);
-        console.log('selectedOutletId:', this.selectedOutletId);
-
         if (!this.selectedCustomerId) {
-            this.dispatchEvent(
-                new ShowToastEvent({
-                    title: 'Customer Missing',
-                    message: 'Please select a Customer before creating the order.',
-                    variant: 'error'
-                })
+            this.showToast(
+                'Customer Missing',
+                'Please select a Customer before creating the order.',
+                'error'
             );
             return;
         }
 
         if (!this.selectedOutletId) {
-            this.dispatchEvent(
-                new ShowToastEvent({
-                    title: 'Outlet Missing',
-                    message: 'Please select an Outlet before creating the order.',
-                    variant: 'error'
-                })
+            this.showToast(
+                'Outlet Missing',
+                'Please select an Outlet before creating the order.',
+                'error'
             );
             return;
         }
 
-        if (!this.selectedProducts || this.selectedProducts.length === 0) {
-            this.dispatchEvent(
-                new ShowToastEvent({
-                    title: 'Products Missing',
-                    message: 'Please select at least one product.',
-                    variant: 'error'
-                })
+        if (
+            !this.selectedProducts ||
+            this.selectedProducts.length === 0
+        ) {
+            this.showToast(
+                'Products Missing',
+                'Please select at least one product.',
+                'error'
             );
             return;
+        }
+
+        for (let i = 0; i < this.selectedProducts.length; i++) {
+            const product = this.selectedProducts[i];
+
+            if (!product.inventoryId) {
+                this.showToast(
+                    'Invalid Cart Product',
+                    `Product #${i + 1} is missing Inventory ID.`,
+                    'error'
+                );
+                return;
+            }
+
+            if (!product.productId) {
+                this.showToast(
+                    'Invalid Cart Product',
+                    `Product #${i + 1} is missing Product ID.`,
+                    'error'
+                );
+                return;
+            }
+
+            if (!product.variantId) {
+                this.showToast(
+                    'Invalid Cart Product',
+                    `Product #${i + 1} is missing Variant ID.`,
+                    'error'
+                );
+                return;
+            }
+
+            if (
+                !product.price ||
+                Number(product.price) <= 0
+            ) {
+                this.showToast(
+                    'Invalid Cart Product',
+                    `Product #${i + 1} has an invalid price.`,
+                    'error'
+                );
+                return;
+            }
+
+            if (
+                !product.qty ||
+                Number(product.qty) <= 0
+            ) {
+                this.showToast(
+                    'Invalid Quantity',
+                    `Product #${i + 1} has an invalid quantity.`,
+                    'error'
+                );
+                return;
+            }
         }
 
         try {
-            const requestPayload = {
-                customerId: String(this.selectedCustomerId),
-                outletId: String(this.selectedOutletId),
-                offerId: this.selectedOfferId ? String(this.selectedOfferId) : null,
-                subTotal: Number(this.subTotal),
-                gst: Number(this.gst),
-                taxableAmount: Number(this.subTotal),
-                offerDiscount: Number(this.offerDiscount),
-                manualDiscount: Number(this.manualDiscount),
-                totalDiscount: Number(this.totalDiscount),
-                netAmount: Number(this.grandTotal),
-                products: this.selectedProducts.map(p => ({
-                    inventoryId: String(p.inventoryId),
-                    productId: String(p.productId),
-                    variantId: String(p.variantId),
-                    qty: Number(p.qty),
-                    price: Number(p.price),
-                    total: Number(p.total),
-                    size: p.size ? String(p.size) : '',
-                    colour: p.colour ? String(p.colour) : ''
-                }))
-            };
-
-            const jsonString = JSON.stringify(requestPayload);
-            console.log('Sending JSON Payload to Apex:', jsonString);
-
-            const orderId = await createOrderApex({ jsonPayload: jsonString });
-
-            // Keep the order id so Generate Invoice can build its PDF
-            this.createdOrderId = orderId;
-
-            this.dispatchEvent(
-                new ShowToastEvent({
-                    title: 'Success',
-                    message: 'Order Created Successfully: ' + orderId,
-                    variant: 'success'
-                })
-            );
-
-            // Reset Cart & Offer Form State
-            this.selectedProducts = [];
-            this.removeOffer();
-            this.manualDiscount = 0;
             this.calculateTotals();
 
+            const productsPayload =
+                this.selectedProducts.map(product => ({
+                    inventoryId:
+                        product.inventoryId,
+
+                    productId:
+                        product.productId,
+
+                    variantId:
+                        product.variantId,
+
+                    qty:
+                        Number(product.qty),
+
+                    price:
+                        Number(product.price),
+
+                    total:
+                        Number(product.total),
+
+                    size:
+                        product.size
+                            ? String(product.size)
+                            : '',
+
+                    colour:
+                        product.colour
+                            ? String(product.colour)
+                            : '',
+
+                    barcode:
+                        product.barcode
+                            ? String(product.barcode)
+                            : ''
+                }));
+
+            const requestPayload = {
+                customerId:
+                    this.selectedCustomerId,
+
+                outletId:
+                    this.selectedOutletId,
+
+                offerId:
+                    this.selectedOfferId
+                        ? this.selectedOfferId
+                        : null,
+
+                subTotal:
+                    Number(this.subTotal),
+
+                gst:
+                    Number(this.gst),
+
+                taxableAmount:
+                    Number(this.subTotal),
+
+                offerDiscount:
+                    Number(this.offerDiscount),
+
+                manualDiscount:
+                    Number(this.manualDiscount),
+
+                totalDiscount:
+                    Number(this.totalDiscount),
+
+                netAmount:
+                    Number(this.grandTotal),
+
+                products:
+                    productsPayload
+            };
+
+            const orderId =
+                await createOrderApex({
+                    jsonPayload:
+                        JSON.stringify(requestPayload)
+                });
+
+            this.createdOrderId = orderId;
+
+            this.showToast(
+                'Success',
+                `Order Created Successfully: ${orderId}`,
+                'success'
+            );
+
+            this.selectedProducts = [];
+
+            this.selectedOfferId = null;
+            this.selectedOfferName = '';
+            this.selectedOfferType = '';
+            this.selectedOfferValue = '';
+            this.offerDiscount = 0;
+            this.manualDiscount = 0;
+
+            this.calculateTotals();
+
+            this.refreshTodaysOrdersRail();
+
         } catch (error) {
-            console.error('Apex Error:', error);
+            console.error(
+                'Create Order Error:',
+                error
+            );
 
-            let errorMsg = 'An unexpected error occurred.';
-            if (error?.body?.message) {
-                errorMsg = error.body.message;
-            } else if (error?.message) {
-                errorMsg = error.message;
-            }
-
-            this.dispatchEvent(
-                new ShowToastEvent({
-                    title: 'Error Creating Order',
-                    message: errorMsg,
-                    variant: 'error'
-                })
+            this.showToast(
+                'Error Creating Order',
+                error?.body?.message ||
+                    error?.message ||
+                    'An unexpected error occurred.',
+                'error'
             );
         }
     }
 
-    /*
-    ==================================
-    GENERATE INVOICE PDF
-    Opens the Visualforce PDF page (InvoicePdf) for the order that was
-    just created. The invoice record itself is created by the
-    OrderLineItemTrigger; this button renders it as a downloadable PDF.
-    ==================================
-    */
     generateInvoice() {
         if (!this.createdOrderId) {
-            this.dispatchEvent(
-                new ShowToastEvent({
-                    title: 'No Order Yet',
-                    message: 'Please click "Create Order" first, then generate the invoice.',
-                    variant: 'warning'
-                })
+            this.showToast(
+                'No Order Yet',
+                'Please click "Create Order" first, then generate the invoice.',
+                'warning'
             );
             return;
         }
@@ -398,92 +750,208 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
         this[NavigationMixin.GenerateUrl]({
             type: 'standard__webPage',
             attributes: {
-                url: '/apex/InvoicePdf?orderId=' + this.createdOrderId
+                url:
+                    '/apex/InvoicePdf?orderId=' +
+                    this.createdOrderId
             }
         })
-        .then(url => {
-            window.open(url, '_blank');
-        })
-        .catch(error => {
-            console.error('Error opening invoice PDF:', error);
-            this.dispatchEvent(
-                new ShowToastEvent({
-                    title: 'Error',
-                    message: 'Could not open the invoice PDF.',
-                    variant: 'error'
-                })
-            );
-        });
+            .then(url => {
+                window.open(url, '_blank');
+            })
+            .catch(error => {
+                console.error(
+                    'Invoice PDF Error:',
+                    error
+                );
+
+                this.showToast(
+                    'Error',
+                    'Could not open the invoice PDF.',
+                    'error'
+                );
+            });
     }
 
-    /*
-    ==================================
-    RECENT ORDERS LOGIC
-    ==================================
-    */
     async handleOpenRecentOrders() {
         if (!this.selectedOutletId) {
-            this.dispatchEvent(
-                new ShowToastEvent({
-                    title: 'Outlet Required',
-                    message: 'Please select an Outlet first to view recent orders.',
-                    variant: 'warning'
-                })
+            this.showToast(
+                'Outlet Required',
+                'Please select an Outlet first to view recent orders.',
+                'warning'
             );
             return;
         }
 
         this.recentOrderCustomerSearchKey = '';
         this.isRecentOrdersOpen = true;
+
         await this.fetchRecentOrders();
+    } 
+
+    handleReturnExchange(event) {
+        console.log('========== RETURN / EXCHANGE CLICKED ==========');
+
+        const orderId = event.currentTarget.dataset.id;
+
+        console.log('Clicked Order Id:', orderId);
+        console.log('Recent Orders:', JSON.stringify(this.recentOrders));
+
+        if (!orderId) {
+            console.error('Order Id is missing from button.');
+            this.showToast(
+                'Error',
+                'Order Id was not found.',
+                'error'
+            );
+            return;
+        }
+
+        const selectedOrder = this.recentOrders.find(
+            order => order.Id === orderId
+        );
+
+        if (!selectedOrder) {
+            console.error(
+                'Order not found in recentOrders:',
+                orderId
+            );
+
+            this.showToast(
+                'Error',
+                'Selected order could not be found.',
+                'error'
+            );
+
+            return;
+        }
+
+        console.log(
+            'Selected Order:',
+            JSON.stringify(selectedOrder)
+        );
+
+        this.selectedReturnOrderId = selectedOrder.Id;
+        this.selectedReturnCustomerId = selectedOrder.CustomerId || this.selectedCustomerId;
+        this.selectedReturnOutletId = this.selectedOutletId;
+
+        console.log(
+            'Return Order Id:',
+            this.selectedReturnOrderId
+        );
+
+        console.log(
+            'Return Customer Id:',
+            this.selectedReturnCustomerId
+        );
+
+        console.log(
+            'Return Outlet Id:',
+            this.selectedReturnOutletId
+        );
+
+        this.showReturnExchange = true;
+    }
+
+    handleCloseReturnExchange() {
+        this.showReturnExchange = false;
+    }
+
+    handleReturnProcessed(event) {
+        console.log(
+            'Return processed:',
+            event.detail.returnTransactionId
+        );
+
+        this.showReturnExchange = false;
+
+        // Refresh recent orders list
+        this.fetchRecentOrders();
     }
 
     async fetchRecentOrders() {
         this.isLoadingRecentOrders = true;
 
         try {
-            const result = await getRecentOrders({
-                outletId: this.selectedOutletId,
-                customerSearchText: this.recentOrderCustomerSearchKey
-            });
+            const result =
+                await getRecentOrders({
+                    outletId:
+                        this.selectedOutletId,
 
-            // Fallback evaluation for Customer Name across dynamic contact fields
-            this.recentOrders = (result || []).map(ord => {
-                let name = 'N/A';
-                if (ord.Customers__r) {
-                    if (ord.Customers__r.Name) {
-                        name = ord.Customers__r.Name;
-                    } else if (ord.Customers__r.FirstName || ord.Customers__r.LastName) {
-                        name = ((ord.Customers__r.FirstName || '') + ' ' + (ord.Customers__r.LastName || '')).trim();
+                    customerSearchText:
+                        this.recentOrderCustomerSearchKey
+                });
+
+            this.recentOrders =
+                (result || []).map(order => {
+                    let name = 'N/A';
+                    let customerId = null;
+
+                    if (order.Customers__r) {
+                        customerId = order.Customers__r.Id || order.Customers__c;
+                        if (order.Customers__r.Name) {
+                            name =
+                                order.Customers__r.Name;
+                        } else if (
+                            order.Customers__r.FirstName ||
+                            order.Customers__r.LastName
+                        ) {
+                            name = (
+                                (
+                                    order.Customers__r.FirstName ||
+                                    ''
+                                ) +
+                                ' ' +
+                                (
+                                    order.Customers__r.LastName ||
+                                    ''
+                                )
+                            ).trim();
+                        }
+                    } else if (order.Customers__c) {
+                        customerId = order.Customers__c;
                     }
-                }
 
-                // Amount fallback order: TaxableAmount__c -> TotalAmount__c -> 0
-                let amt = 0;
-                if (ord.TaxableAmount__c != null) {
-                    amt = ord.TaxableAmount__c;
-                } else if (ord.TotalAmount__c != null) {
-                    amt = ord.TotalAmount__c;
-                }
+                    let amount = 0;
 
-                return {
-                    Id: ord.Id,
-                    Name: ord.Name,
-                    CustomerName: name,
-                    TotalAmount: amt,
-                    CreatedDate: ord.CreatedDate ? new Date(ord.CreatedDate).toLocaleDateString() : ''
-                };
-            });
+                    if (
+                        order.TaxableAmount__c != null
+                    ) {
+                        amount =
+                            order.TaxableAmount__c;
+                    } else if (
+                        order.TotalAmount__c != null
+                    ) {
+                        amount =
+                            order.TotalAmount__c;
+                    }
+
+                    return {
+                        Id: order.Id,
+                        Name: order.Name,
+                        CustomerId: customerId,
+                        CustomerName: name,
+                        TotalAmount: amount,
+                        CreatedDate:
+                            order.CreatedDate
+                                ? new Date(
+                                    order.CreatedDate
+                                ).toLocaleDateString()
+                                : ''
+                    };
+                });
 
         } catch (error) {
-            console.error('Error fetching recent orders:', error);
+            console.error(
+                'Recent Orders Error:',
+                error
+            );
 
-            this.dispatchEvent(
-                new ShowToastEvent({
-                    title: 'Error',
-                    message: error?.body?.message || error?.message || 'Failed to load recent orders.',
-                    variant: 'error'
-                })
+            this.showToast(
+                'Error',
+                error?.body?.message ||
+                    error?.message ||
+                    'Failed to load recent orders.',
+                'error'
             );
         } finally {
             this.isLoadingRecentOrders = false;
@@ -491,11 +959,56 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
     }
 
     handleRecentOrderCustomerSearch(event) {
-        this.recentOrderCustomerSearchKey = event.target.value;
+        this.recentOrderCustomerSearchKey =
+            event.target.value;
+
         this.fetchRecentOrders();
     }
 
     handleCloseRecentOrders() {
         this.isRecentOrdersOpen = false;
+    }
+
+    refreshTodaysOrdersRail() {
+        const selectors = [
+            'c-todays-orders',
+            'c\\:todaysOrders',
+            '.todays-orders',
+            '[data-id="todays-orders"]',
+            '[data-component="todays-orders"]'
+        ];
+
+        let todaysOrdersComponent = null;
+
+        for (const selector of selectors) {
+            try {
+                todaysOrdersComponent =
+                    this.template.querySelector(
+                        selector
+                    );
+            } catch (error) {
+                continue;
+            }
+
+            if (todaysOrdersComponent) {
+                break;
+            }
+        }
+
+        if (!todaysOrdersComponent) {
+            return;
+        }
+
+        if (
+            typeof todaysOrdersComponent.refresh ===
+            'function'
+        ) {
+            todaysOrdersComponent.refresh();
+        } else if (
+            typeof todaysOrdersComponent.fetchRecentOrders ===
+            'function'
+        ) {
+            todaysOrdersComponent.fetchRecentOrders();
+        }
     }
 }

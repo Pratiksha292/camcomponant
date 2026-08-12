@@ -1,0 +1,86 @@
+.todaysOrdersSection {
+    margin-top: 0.5rem;
+}
+
+.sectionTitle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #181818;
+    margin-bottom: 0.6rem;
+}
+
+.tileGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+}
+
+.productTile {
+    display: flex;
+    align-items: center;
+    background: #ffffff;
+    border: 1px solid #d8dde6;
+    border-radius: 10px;
+    padding: 0.6rem 0.7rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+}
+
+.productTile:hover {
+    border-color: #1589ee;
+    background: #f7f9fc;
+}
+
+.tileIcon {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #eef4ff;
+    border-radius: 8px;
+    margin-right: 8px;
+}
+
+.tileInfo {
+    flex: 1;
+    min-width: 0;
+}
+
+.tileName {
+    font-size: 13px;
+    font-weight: 700;
+    color: #181818;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tileMeta {
+    font-size: 11px;
+    color: #706e6b;
+    margin-top: 2px;
+}
+
+.tileAddIcon {
+    margin-left: 6px;
+    color: #1589ee;
+}
+
+.emptyMessage {
+    text-align: center;
+    color: #706e6b;
+    padding: 1rem;
+    font-style: italic;
+    font-size: 12px;
+}
+
+@media screen and (max-width: 480px) {
+    .tileGrid {
+        grid-template-columns: 1fr;
+    }
+}

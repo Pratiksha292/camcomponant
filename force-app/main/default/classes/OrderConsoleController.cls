@@ -125,7 +125,7 @@ public without sharing class OrderConsoleController {
     =====================================================
     PRODUCT SEARCH WRAPPER
     =====================================================
-    */
+
     public class ProductSearchWrapper {
 
         @AuraEnabled
@@ -152,7 +152,7 @@ public without sharing class OrderConsoleController {
         @AuraEnabled
         public Decimal quantityAvailable;
 
-    }
+    }*/
 /*
 =====================================================
 SEARCH PRODUCTS FROM OUTLET INVENTORY

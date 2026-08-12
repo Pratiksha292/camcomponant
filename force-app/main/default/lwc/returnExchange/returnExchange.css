@@ -1,0 +1,36 @@
+.returnLine {
+    display: grid;
+    grid-template-columns: 2fr 1fr 2fr;
+    gap: 1rem;
+    align-items: end;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    border: 1px solid #d8dde6;
+    border-radius: 0.5rem;
+    background: #ffffff;
+}
+
+.returnProductName {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #16325c;
+}
+
+.returnVariant {
+    margin-top: 0.2rem;
+    color: #706e6b;
+}
+
+.returnInfo {
+    margin-top: 0.4rem;
+    font-size: 0.8rem;
+    color: #706e6b;
+}
+
+@media (max-width: 768px) {
+
+    .returnLine {
+        grid-template-columns: 1fr;
+    }
+
+}
