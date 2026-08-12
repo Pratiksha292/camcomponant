@@ -10,7 +10,10 @@
 
             <div class="slds-modal__container">
 
-                <!-- Header -->
+                <!-- =====================================================
+                     HEADER
+                ====================================================== -->
+
                 <header class="slds-modal__header">
 
                     <button
@@ -33,10 +36,14 @@
                 </header>
 
 
-                <!-- Body -->
+                <!-- =====================================================
+                     BODY
+                ====================================================== -->
+
                 <div class="slds-modal__content slds-p-around_medium">
 
-                    <!-- Loading -->
+                    <!-- LOADING -->
+
                     <template if:true={isLoading}>
 
                         <div class="loadingContainer">
@@ -53,7 +60,10 @@
 
                     <template if:false={isLoading}>
 
-                        <!-- MODE SELECTION -->
+
+                        <!-- =================================================
+                             MODE SELECTION
+                        ================================================== -->
 
                         <template if:true={showModeSelection}>
 
@@ -63,7 +73,10 @@
                                     What would you like to process?
                                 </p>
 
+
                                 <div class="slds-grid slds-grid_align-center slds-gutters">
+
+                                    <!-- RETURN -->
 
                                     <div class="slds-col">
 
@@ -75,6 +88,9 @@
                                         </lightning-button>
 
                                     </div>
+
+
+                                    <!-- EXCHANGE -->
 
                                     <div class="slds-col">
 
@@ -94,7 +110,9 @@
                         </template>
 
 
-                        <!-- RETURN MODE -->
+                        <!-- =================================================
+                             RETURN MODE
+                        ================================================== -->
 
                         <template if:true={isReturnMode}>
 
@@ -111,6 +129,8 @@
                             </div>
 
 
+                            <!-- RETURN PRODUCTS -->
+
                             <template if:true={hasOrderLines}>
 
                                 <template
@@ -121,7 +141,7 @@
                                         key={line.id}
                                         class="returnLine">
 
-                                        <!-- Product -->
+                                        <!-- PRODUCT -->
 
                                         <div class="returnProduct">
 
@@ -148,7 +168,7 @@
                                         </div>
 
 
-                                        <!-- Quantity -->
+                                        <!-- QUANTITY -->
 
                                         <div class="returnQuantity">
 
@@ -166,7 +186,7 @@
                                         </div>
 
 
-                                        <!-- Reason -->
+                                        <!-- REASON -->
 
                                         <div class="returnReason">
 
@@ -189,6 +209,8 @@
                             </template>
 
 
+                            <!-- NO PRODUCTS -->
+
                             <template if:false={hasOrderLines}>
 
                                 <div class="slds-text-align_center slds-p-around_large">
@@ -201,23 +223,50 @@
 
                             </template>
 
+
+                            <!-- RETURN SUMMARY -->
+
                             <div class="returnSummary slds-m-top_medium">
 
                                 <div class="summaryRow">
-                                    <span>Original Grand Total</span>
-                                    <span>₹ {originalGrandTotal}</span>
+
+                                    <span>
+                                        Original Grand Total
+                                    </span>
+
+                                    <span>
+                                        ₹ {originalGrandTotal}
+                                    </span>
+
                                 </div>
 
+
                                 <div class="summaryRow refundRow">
-                                    <span>Return Amount</span>
-                                    <span>- ₹ {totalReturnAmount}</span>
+
+                                    <span>
+                                        Return Amount
+                                    </span>
+
+                                    <span>
+                                        - ₹ {totalReturnAmount}
+                                    </span>
+
                                 </div>
+
 
                                 <div class="summaryDivider"></div>
 
+
                                 <div class="summaryRow finalRow">
-                                    <span>Amount After Return</span>
-                                    <span>₹ {amountAfterReturn}</span>
+
+                                    <span>
+                                        Amount After Return
+                                    </span>
+
+                                    <span>
+                                        ₹ {amountAfterReturn}
+                                    </span>
+
                                 </div>
 
                             </div>
@@ -225,37 +274,428 @@
                         </template>
 
 
-                        <!-- EXCHANGE MODE -->
+                        <!-- =================================================
+                             EXCHANGE MODE
+                        ================================================== -->
 
                         <template if:true={isExchangeMode}>
 
-                            <div class="slds-text-align_center slds-p-around_large">
+                            <div class="exchangeContainer">
 
-                                <lightning-icon
-                                    icon-name="utility:replace"
-                                    size="medium">
-                                </lightning-icon>
 
-                                <h3 class="slds-text-heading_medium slds-m-top_small">
-                                    Exchange Product
-                                </h3>
+                                <!-- =================================================
+                                     TITLE
+                                ================================================== -->
 
-                                <p class="slds-m-top_small">
-                                    Exchange functionality will be implemented next.
-                                </p>
+                                <div class="slds-m-bottom_medium">
+
+                                    <h3 class="slds-text-heading_small">
+                                        Select Product to Exchange
+                                    </h3>
+
+                                    <p class="slds-text-color_weak slds-m-top_x-small">
+                                        Select the original product and then select
+                                        the replacement product.
+                                    </p>
+
+                                </div>
+
+
+                                <!-- =================================================
+                                     STEP 1 - ORIGINAL PRODUCT
+                                ================================================== -->
+
+                                <div class="exchangeSection">
+
+                                    <h4 class="slds-text-heading_small slds-m-bottom_small">
+
+                                        1. Select Original Product
+
+                                    </h4>
+
+
+                                    <template
+                                        for:each={returnOrderLines}
+                                        for:item="line">
+
+                                        <div
+                                            key={line.id}
+                                            class="exchangeProductRow">
+
+                                            <!-- PRODUCT INFO -->
+
+                                            <div class="exchangeProductInfo">
+
+                                                <div class="returnProductName">
+                                                    {line.productName}
+                                                </div>
+
+                                                <div class="returnVariant">
+                                                    {line.variantName}
+                                                </div>
+
+                                                <div class="returnInfo">
+
+                                                    Purchased:
+                                                    {line.originalQuantity}
+
+                                                    &nbsp; | &nbsp;
+
+                                                    Unit Price:
+                                                    ₹ {line.unitPrice}
+
+                                                </div>
+
+                                            </div>
+
+
+                                            <!-- SELECT BUTTON -->
+
+                                            <div>
+
+                                                <lightning-button
+                                                    label="Select"
+                                                    variant={line.exchangeButtonVariant}
+                                                    data-id={line.id}
+                                                    onclick={handleExchangeOldProductChange}>
+                                                </lightning-button>
+
+                                            </div>
+
+                                        </div>
+
+                                    </template>
+
+                                </div>
+
+
+                                <!-- =================================================
+                                     SELECTED ORIGINAL PRODUCT
+                                ================================================== -->
+
+                                <template if:true={hasSelectedExchangeOldProduct}>
+
+                                    <div class="exchangeSelectedOriginal slds-m-top_medium">
+
+                                        <h4 class="slds-text-heading_small">
+                                            Selected Original Product
+                                        </h4>
+
+                                        <div class="slds-m-top_small">
+
+                                            <div class="returnProductName">
+                                                {exchangeOldProductName}
+                                            </div>
+
+                                            <div class="returnVariant">
+                                                {exchangeOldVariantName}
+                                            </div>
+
+                                            <div class="returnInfo">
+
+                                                Unit Price:
+                                                ₹ {exchangeOldPrice}
+
+                                            </div>
+
+                                        </div>
+
+                                    </div>
+
+                                </template>
+
+
+                                <!-- =================================================
+                                     STEP 2 - REPLACEMENT PRODUCT
+                                ================================================== -->
+
+                                <template if:true={hasSelectedExchangeOldProduct}>
+
+                                    <div class="exchangeSection slds-m-top_medium">
+
+                                        <h4 class="slds-text-heading_small slds-m-bottom_small">
+
+                                            2. Select Replacement Product
+
+                                        </h4>
+
+
+                                        <p class="slds-text-color_weak slds-m-bottom_small">
+
+                                            Select a product available in the outlet inventory.
+
+                                        </p>
+
+
+                                        <c-product-lookup
+                                            outlet-id={outletId}
+                                            onproductselected={handleExchangeProductSelected}>
+                                        </c-product-lookup>
+
+                                    </div>
+
+                                </template>
+
+
+                                <!-- =================================================
+                                     SELECTED REPLACEMENT PRODUCT
+                                ================================================== -->
+
+                                <template if:true={hasSelectedExchangeProduct}>
+
+                                    <div class="exchangeReplacementCard slds-m-top_medium">
+
+                                        <h4 class="slds-text-heading_small">
+                                            Replacement Product
+                                        </h4>
+
+
+                                        <div class="slds-m-top_small">
+
+                                            <!-- PRODUCT NAME -->
+
+                                            <div class="returnProductName">
+
+                                                {exchangeProduct.productName}
+
+                                            </div>
+
+
+                                            <!-- VARIANT -->
+
+                                            <div class="returnVariant">
+
+                                                {exchangeProduct.size}
+
+                                                &nbsp;
+
+                                                {exchangeProduct.colour}
+
+                                            </div>
+
+
+                                            <!-- PRICE -->
+
+                                            <div class="returnInfo">
+
+                                                Unit Price:
+                                                ₹ {exchangeProduct.price}
+
+                                            </div>
+
+
+                                            <!-- AVAILABLE STOCK -->
+
+                                            <div class="returnInfo slds-m-top_x-small">
+
+                                                Available Stock:
+                                                {exchangeProduct.quantityAvailable}
+
+                                            </div>
+
+                                        </div>
+
+
+                                        <!-- =================================================
+                                             EXCHANGE QUANTITY
+                                        ================================================== -->
+
+                                        <div class="slds-m-top_medium">
+
+                                            <lightning-input
+                                                type="number"
+                                                label="Exchange Quantity"
+                                                min="1"
+                                                max={exchangeProduct.quantityAvailable}
+                                                value={exchangeQuantity}
+                                                onchange={handleExchangeQuantityChange}>
+                                            </lightning-input>
+
+                                        </div>
+
+                                    </div>
+
+
+                                    <!-- =================================================
+                                         EXCHANGE SUMMARY
+                                    ================================================== -->
+
+                                    <div class="exchangeSummary slds-m-top_medium">
+
+
+                                        <!-- ORIGINAL TOTAL -->
+
+                                        <div class="summaryRow">
+
+                                            <span>
+                                                Original Product
+                                            </span>
+
+                                            <span>
+                                                ₹ {exchangeTotalOldAmount}
+                                            </span>
+
+                                        </div>
+
+
+                                        <!-- REPLACEMENT TOTAL -->
+
+                                        <div class="summaryRow">
+
+                                            <span>
+                                                Replacement Product
+                                            </span>
+
+                                            <span>
+                                                ₹ {exchangeTotalNewAmount}
+                                            </span>
+
+                                        </div>
+
+
+                                        <div class="summaryDivider"></div>
+
+
+                                        <!-- CUSTOMER PAYS -->
+
+                                        <template if:true={isExchangePayment}>
+
+                                            <div class="summaryRow finalRow">
+
+                                                <span>
+                                                    Customer Pays
+                                                </span>
+
+                                                <span>
+                                                    ₹ {exchangeDifference}
+                                                </span>
+
+                                            </div>
+
+                                        </template>
+
+
+                                        <!-- REFUND -->
+
+                                        <template if:true={isExchangeRefund}>
+
+                                            <div class="summaryRow refundRow">
+
+                                                <span>
+                                                    Refund to Customer
+                                                </span>
+
+                                                <span>
+                                                    - ₹ {exchangeDifference}
+                                                </span>
+
+                                            </div>
+
+                                        </template>
+
+
+                                        <!-- SAME PRICE -->
+
+                                        <template if:true={isExchangeNoDifference}>
+
+                                            <div class="summaryRow finalRow">
+
+                                                <span>
+                                                    Difference
+                                                </span>
+
+                                                <span>
+                                                    ₹ 0
+                                                </span>
+
+                                            </div>
+
+                                        </template>
+
+
+                                    </div>
+
+
+                                    <!-- =================================================
+                                         EXCHANGE PAYMENT MESSAGE
+                                    ================================================== -->
+
+                                    <template if:true={isExchangePayment}>
+
+                                        <div class="slds-box slds-theme_warning slds-m-top_medium">
+
+                                            <strong>
+                                                Customer needs to pay
+                                                ₹ {exchangeDifference}
+                                            </strong>
+
+                                        </div>
+
+                                    </template>
+
+
+                                    <template if:true={isExchangeRefund}>
+
+                                        <div class="slds-box slds-theme_success slds-m-top_medium">
+
+                                            <strong>
+                                                Customer receives refund of
+                                                ₹ {exchangeDifference}
+                                            </strong>
+
+                                        </div>
+
+                                    </template>
+
+
+                                    <template if:true={isExchangeNoDifference}>
+
+                                        <div class="slds-box slds-theme_success slds-m-top_medium">
+
+                                            <strong>
+                                                No additional payment or refund required.
+                                            </strong>
+
+                                        </div>
+
+                                    </template>
+
+                                </template>
+
+
+                                <!-- =================================================
+                                     NO ORIGINAL PRODUCT SELECTED
+                                ================================================== -->
+
+                                <template if:false={hasSelectedExchangeOldProduct}>
+
+                                    <div class="slds-text-color_weak slds-m-top_medium">
+
+                                        Please select an original product to continue.
+
+                                    </div>
+
+                                </template>
+
 
                             </div>
 
                         </template>
+
 
                     </template>
 
                 </div>
 
 
-                <!-- Footer -->
+                <!-- =====================================================
+                     FOOTER
+                ====================================================== -->
 
                 <footer class="slds-modal__footer">
+
+
+                    <!-- CANCEL -->
 
                     <lightning-button
                         label="Cancel"
@@ -263,6 +703,10 @@
                         onclick={close}>
                     </lightning-button>
 
+
+                    <!-- =================================================
+                         RETURN BUTTON
+                    ================================================== -->
 
                     <template if:true={isReturnMode}>
 
@@ -276,12 +720,33 @@
 
                     </template>
 
+
+                    <!-- =================================================
+                         EXCHANGE BUTTON
+                    ================================================== -->
+
+                    <template if:true={isExchangeMode}>
+
+                        <lightning-button
+                            class="processButton"
+                            label="Process Exchange"
+                            variant="brand"
+                            icon-name="utility:replace"
+                            onclick={handleProcessExchange}
+                            disabled={isLoading}>
+                        </lightning-button>
+
+                    </template>
+
+
                 </footer>
 
             </div>
 
         </section>
 
+
+        <!-- BACKDROP -->
 
         <div class="slds-backdrop slds-backdrop_open"></div>
 

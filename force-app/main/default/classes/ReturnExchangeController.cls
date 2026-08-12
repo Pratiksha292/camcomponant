@@ -40,23 +40,15 @@ public with sharing class ReturnExchangeController {
             ReturnOrderLineWrapper row =
                 new ReturnOrderLineWrapper();
 
-            // ----------------------------------------------------
             // IDs
-            // ----------------------------------------------------
-
             row.id = line.Id;
-
             row.productId = line.Product__c;
-
             row.variantId = line.Product_Varient__c;
 
             row.outletInventoryLineItemId =
                 line.Outlet_Inventory_Line_Item__c;
 
-            // ----------------------------------------------------
-            // PRODUCT INFORMATION
-            // ----------------------------------------------------
-
+            // Product information
             row.productName =
                 line.Product__r != null
                     ? line.Product__r.Name
@@ -77,30 +69,23 @@ public with sharing class ReturnExchangeController {
                     ? line.Product_Varient__r.Colour__c
                     : '';
 
-            // ----------------------------------------------------
-            // QUANTITY
-            // ----------------------------------------------------
-
+            // Quantity
             Decimal purchasedQuantity =
                 line.Quantity__c != null
                     ? line.Quantity__c
                     : 0;
 
             row.originalQuantity = purchasedQuantity;
-
             row.maxReturnQuantity = purchasedQuantity;
-
             row.returnQuantity = 0;
 
-            // ----------------------------------------------------
-            // PRICE
+            // Price
             //
             // Priority:
-            // 1. Unit_Price__c
-            // 2. MRP__c
+            // 1. Unit Price
+            // 2. MRP
             // 3. 0
-            // ----------------------------------------------------
-
+            //
             Decimal unitPrice = 0;
 
             if (
@@ -117,7 +102,6 @@ public with sharing class ReturnExchangeController {
             }
 
             row.unitPrice = unitPrice;
-
             row.reason = '';
 
             result.add(row);
@@ -138,10 +122,6 @@ public with sharing class ReturnExchangeController {
         Id outletId,
         List<ReturnLineInput> returnLines
     ) {
-
-        // --------------------------------------------------------
-        // BASIC VALIDATION
-        // --------------------------------------------------------
 
         if (orderId == null) {
             throw new AuraHandledException(
@@ -172,7 +152,7 @@ public with sharing class ReturnExchangeController {
 
 
         // --------------------------------------------------------
-        // FILTER VALID RETURN LINES
+        // VALID RETURN LINES
         // --------------------------------------------------------
 
         List<ReturnLineInput> validLines =
@@ -193,12 +173,8 @@ public with sharing class ReturnExchangeController {
             }
 
             validLines.add(line);
-
-            orderLineIds.add(
-                line.orderLineItemId
-            );
+            orderLineIds.add(line.orderLineItemId);
         }
-
 
         if (validLines.isEmpty()) {
             throw new AuraHandledException(
@@ -212,30 +188,27 @@ public with sharing class ReturnExchangeController {
         // --------------------------------------------------------
 
         Map<Id, Order_Line_Item__c> orderLineMap =
-            new Map<Id, Order_Line_Item__c>(
-                [
-                    SELECT
-                        Id,
-                        Order__c,
-                        Product__c,
-                        Product_Varient__c,
-                        Quantity__c,
-                        Unit_Price__c,
-                        MRP__c,
-                        Outlet_Inventory_Line_Item__c
-                    FROM Order_Line_Item__c
-                    WHERE Id IN :orderLineIds
-                    AND Order__c = :orderId
-                ]
-            );
+            new Map<Id, Order_Line_Item__c>([
+                SELECT
+                    Id,
+                    Order__c,
+                    Product__c,
+                    Product_Varient__c,
+                    Quantity__c,
+                    Unit_Price__c,
+                    MRP__c,
+                    Outlet_Inventory_Line_Item__c
+                FROM Order_Line_Item__c
+                WHERE Id IN :orderLineIds
+                AND Order__c = :orderId
+            ]);
 
 
         // --------------------------------------------------------
-        // CALCULATE TOTAL REFUND
+        // CALCULATE REFUND
         // --------------------------------------------------------
 
         Decimal totalRefund = 0;
-
 
         for (ReturnLineInput line : validLines) {
 
@@ -244,74 +217,42 @@ public with sharing class ReturnExchangeController {
                     line.orderLineItemId
                 );
 
-
             if (originalLine == null) {
                 throw new AuraHandledException(
                     'Invalid order line selected.'
                 );
             }
 
-
-            // ----------------------------------------------------
-            // PURCHASED QUANTITY
-            // ----------------------------------------------------
-
             Decimal purchasedQty =
-                originalLine.Quantity__c != null
-                    ? originalLine.Quantity__c
-                    : 0;
-
+                originalLine.Quantity__c == null
+                    ? 0
+                    : originalLine.Quantity__c;
 
             if (line.quantity > purchasedQty) {
-
                 throw new AuraHandledException(
                     'Return quantity cannot exceed purchased quantity.'
                 );
             }
 
-
-            // ----------------------------------------------------
-            // UNIT PRICE
-            //
-            // IMPORTANT:
-            // Same price logic as getOrderLines()
-            //
-            // 1. Unit Price
-            // 2. MRP
-            // 3. 0
-            // ----------------------------------------------------
-
             Decimal unitPrice = 0;
-
 
             if (
                 originalLine.Unit_Price__c != null &&
                 originalLine.Unit_Price__c > 0
             ) {
-
                 unitPrice =
                     originalLine.Unit_Price__c;
-
             }
             else if (
                 originalLine.MRP__c != null &&
                 originalLine.MRP__c > 0
             ) {
-
                 unitPrice =
                     originalLine.MRP__c;
             }
 
-
-            // ----------------------------------------------------
-            // REFUND FOR THIS LINE
-            // ----------------------------------------------------
-
-            Decimal lineRefund =
+            totalRefund +=
                 unitPrice * line.quantity;
-
-
-            totalRefund += lineRefund;
         }
 
 
@@ -321,7 +262,6 @@ public with sharing class ReturnExchangeController {
 
         Return_Exchange__c returnTransaction =
             new Return_Exchange__c();
-
 
         returnTransaction.Original_Order__c =
             orderId;
@@ -344,7 +284,6 @@ public with sharing class ReturnExchangeController {
         returnTransaction.RefundAmount__c =
             totalRefund;
 
-
         insert returnTransaction;
 
 
@@ -356,7 +295,6 @@ public with sharing class ReturnExchangeController {
             returnLineItems =
                 new List<Return_Exchange_Line_Item__c>();
 
-
         for (ReturnLineInput line : validLines) {
 
             Order_Line_Item__c originalLine =
@@ -364,48 +302,28 @@ public with sharing class ReturnExchangeController {
                     line.orderLineItemId
                 );
 
-
-            // ----------------------------------------------------
-            // SAME PRICE LOGIC
-            // ----------------------------------------------------
-
             Decimal unitPrice = 0;
-
 
             if (
                 originalLine.Unit_Price__c != null &&
                 originalLine.Unit_Price__c > 0
             ) {
-
                 unitPrice =
                     originalLine.Unit_Price__c;
-
             }
             else if (
                 originalLine.MRP__c != null &&
                 originalLine.MRP__c > 0
             ) {
-
                 unitPrice =
                     originalLine.MRP__c;
             }
 
-
-            // ----------------------------------------------------
-            // CALCULATE LINE REFUND
-            // ----------------------------------------------------
-
             Decimal lineRefund =
                 unitPrice * line.quantity;
 
-
-            // ----------------------------------------------------
-            // CREATE RETURN LINE
-            // ----------------------------------------------------
-
             Return_Exchange_Line_Item__c returnLine =
                 new Return_Exchange_Line_Item__c();
-
 
             returnLine.Return_Transaction__c =
                 returnTransaction.Id;
@@ -431,12 +349,8 @@ public with sharing class ReturnExchangeController {
             returnLine.Reason__c =
                 line.reason;
 
-
-            returnLineItems.add(
-                returnLine
-            );
+            returnLineItems.add(returnLine);
         }
-
 
         if (!returnLineItems.isEmpty()) {
             insert returnLineItems;
@@ -450,7 +364,6 @@ public with sharing class ReturnExchangeController {
         Set<Id> inventoryIds =
             new Set<Id>();
 
-
         for (ReturnLineInput line : validLines) {
 
             Order_Line_Item__c originalLine =
@@ -458,40 +371,31 @@ public with sharing class ReturnExchangeController {
                     line.orderLineItemId
                 );
 
-
             if (
                 originalLine != null &&
                 originalLine.Outlet_Inventory_Line_Item__c != null
             ) {
-
                 inventoryIds.add(
                     originalLine.Outlet_Inventory_Line_Item__c
                 );
             }
         }
 
-
         if (!inventoryIds.isEmpty()) {
 
             List<Outlet_Inventory_Line_Item__c>
                 inventoryList = [
-
                     SELECT
                         Id,
                         Quantity__c
-
                     FROM Outlet_Inventory_Line_Item__c
-
                     WHERE Id IN :inventoryIds
-
                     FOR UPDATE
                 ];
-
 
             Map<Id, Decimal>
                 returnedQtyByInventory =
                     new Map<Id, Decimal>();
-
 
             for (ReturnLineInput line : validLines) {
 
@@ -500,7 +404,6 @@ public with sharing class ReturnExchangeController {
                         line.orderLineItemId
                     );
 
-
                 if (
                     originalLine == null ||
                     originalLine.Outlet_Inventory_Line_Item__c == null
@@ -508,10 +411,8 @@ public with sharing class ReturnExchangeController {
                     continue;
                 }
 
-
                 Id inventoryId =
                     originalLine.Outlet_Inventory_Line_Item__c;
-
 
                 Decimal current =
                     returnedQtyByInventory.containsKey(
@@ -522,24 +423,21 @@ public with sharing class ReturnExchangeController {
                         )
                         : 0;
 
-
                 returnedQtyByInventory.put(
                     inventoryId,
                     current + line.quantity
                 );
             }
 
-
             for (
-                Outlet_Inventory_Line_Item__c inventory
-                : inventoryList
+                Outlet_Inventory_Line_Item__c inventory :
+                inventoryList
             ) {
 
                 Decimal currentQty =
-                    inventory.Quantity__c != null
-                        ? inventory.Quantity__c
-                        : 0;
-
+                    inventory.Quantity__c == null
+                        ? 0
+                        : inventory.Quantity__c;
 
                 Decimal returnedQty =
                     returnedQtyByInventory.containsKey(
@@ -550,26 +448,411 @@ public with sharing class ReturnExchangeController {
                         )
                         : 0;
 
-
                 inventory.Quantity__c =
                     currentQty + returnedQty;
             }
 
-
             update inventoryList;
         }
-
-
-        // --------------------------------------------------------
-        // RETURN TRANSACTION ID
-        // --------------------------------------------------------
 
         return returnTransaction.Id;
     }
 
 
     // ============================================================
-    // RETURN ORDER LINE WRAPPER
+    // PROCESS EXCHANGE
+    // ============================================================
+
+    @AuraEnabled
+    public static Id processExchange(
+        Id orderId,
+        Id customerId,
+        Id outletId,
+        Id originalOrderLineId,
+        Id replacementInventoryId,
+        Id replacementProductId,
+        Id replacementVariantId,
+        Decimal quantity
+    ) {
+
+        // --------------------------------------------------------
+        // VALIDATION
+        // --------------------------------------------------------
+
+        if (orderId == null) {
+            throw new AuraHandledException(
+                'Order Id is required.'
+            );
+        }
+
+        if (customerId == null) {
+            throw new AuraHandledException(
+                'Customer is required.'
+            );
+        }
+
+        if (outletId == null) {
+            throw new AuraHandledException(
+                'Outlet is required.'
+            );
+        }
+
+        if (originalOrderLineId == null) {
+            throw new AuraHandledException(
+                'Original product is required.'
+            );
+        }
+
+        if (replacementInventoryId == null) {
+            throw new AuraHandledException(
+                'Replacement inventory is required.'
+            );
+        }
+
+        if (replacementProductId == null) {
+            throw new AuraHandledException(
+                'Replacement product is required.'
+            );
+        }
+
+        if (replacementVariantId == null) {
+            throw new AuraHandledException(
+                'Replacement product variant is required.'
+            );
+        }
+
+        if (
+            quantity == null ||
+            quantity <= 0
+        ) {
+            throw new AuraHandledException(
+                'Exchange quantity must be greater than zero.'
+            );
+        }
+
+
+        // --------------------------------------------------------
+        // GET ORIGINAL ORDER LINE
+        // --------------------------------------------------------
+
+        Order_Line_Item__c originalLine = [
+            SELECT
+                Id,
+                Order__c,
+                Product__c,
+                Product_Varient__c,
+                Quantity__c,
+                Unit_Price__c,
+                MRP__c,
+                Outlet_Inventory_Line_Item__c
+            FROM Order_Line_Item__c
+            WHERE Id = :originalOrderLineId
+            AND Order__c = :orderId
+            LIMIT 1
+        ];
+
+
+        // --------------------------------------------------------
+        // VALIDATE ORIGINAL QUANTITY
+        // --------------------------------------------------------
+
+        Decimal originalQuantity =
+            originalLine.Quantity__c == null
+                ? 0
+                : originalLine.Quantity__c;
+
+        if (quantity > originalQuantity) {
+            throw new AuraHandledException(
+                'Exchange quantity cannot exceed purchased quantity.'
+            );
+        }
+
+
+        // --------------------------------------------------------
+        // ORIGINAL PRICE
+        // --------------------------------------------------------
+
+        Decimal originalUnitPrice = 0;
+
+        if (
+            originalLine.Unit_Price__c != null &&
+            originalLine.Unit_Price__c > 0
+        ) {
+            originalUnitPrice =
+                originalLine.Unit_Price__c;
+        }
+        else if (
+            originalLine.MRP__c != null &&
+            originalLine.MRP__c > 0
+        ) {
+            originalUnitPrice =
+                originalLine.MRP__c;
+        }
+
+        Decimal originalAmount =
+            originalUnitPrice * quantity;
+
+
+        // --------------------------------------------------------
+        // GET REPLACEMENT PRODUCT
+        //
+        // IMPORTANT:
+        // MRP__c is on Product2.
+        // It is NOT on Product_Varient__c.
+        // --------------------------------------------------------
+
+        Product2 replacementProduct = [
+            SELECT
+                Id,
+                Name,
+                MRP__c
+            FROM Product2
+            WHERE Id = :replacementProductId
+            LIMIT 1
+        ];
+
+        Decimal replacementUnitPrice =
+            replacementProduct.MRP__c == null
+                ? 0
+                : replacementProduct.MRP__c;
+
+        if (replacementUnitPrice <= 0) {
+            throw new AuraHandledException(
+                'Replacement product MRP is missing.'
+            );
+        }
+
+        Decimal replacementAmount =
+            replacementUnitPrice * quantity;
+
+
+        // --------------------------------------------------------
+        // GET REPLACEMENT INVENTORY
+        // --------------------------------------------------------
+
+        Outlet_Inventory_Line_Item__c replacementInventory = [
+            SELECT
+                Id,
+                Quantity__c,
+                Product__c,
+                Product_Varient__c
+            FROM Outlet_Inventory_Line_Item__c
+            WHERE Id = :replacementInventoryId
+            FOR UPDATE
+        ];
+
+
+        // --------------------------------------------------------
+        // MAKE SURE INVENTORY MATCHES SELECTED PRODUCT
+        // --------------------------------------------------------
+
+        if (
+            replacementInventory.Product__c !=
+            replacementProductId
+        ) {
+            throw new AuraHandledException(
+                'Replacement inventory does not belong to the selected product.'
+            );
+        }
+
+        if (
+            replacementInventory.Product_Varient__c !=
+            replacementVariantId
+        ) {
+            throw new AuraHandledException(
+                'Replacement inventory does not belong to the selected variant.'
+            );
+        }
+
+
+        // --------------------------------------------------------
+        // CHECK REPLACEMENT STOCK
+        // --------------------------------------------------------
+
+        Decimal availableQuantity =
+            replacementInventory.Quantity__c == null
+                ? 0
+                : replacementInventory.Quantity__c;
+
+        if (availableQuantity < quantity) {
+
+            throw new AuraHandledException(
+                'Insufficient stock for replacement product. ' +
+                'Available: ' +
+                String.valueOf(availableQuantity)
+            );
+        }
+
+
+        // --------------------------------------------------------
+        // CALCULATE DIFFERENCE
+        // --------------------------------------------------------
+
+        Decimal difference =
+            replacementAmount - originalAmount;
+
+        Decimal refundAmount = 0;
+
+        if (difference < 0) {
+            refundAmount =
+                Math.abs(difference);
+        }
+
+
+        // --------------------------------------------------------
+        // CREATE EXCHANGE TRANSACTION
+        // --------------------------------------------------------
+
+        Return_Exchange__c exchangeTransaction =
+            new Return_Exchange__c();
+
+        exchangeTransaction.Original_Order__c =
+            orderId;
+
+        exchangeTransaction.Customer__c =
+            customerId;
+
+        exchangeTransaction.Outlet__c =
+            outletId;
+
+        exchangeTransaction.ReturnDate__c =
+            Date.today();
+
+        exchangeTransaction.Transaction_Type__c =
+            'Exchange';
+
+        exchangeTransaction.Status__c =
+            'Completed';
+
+        /*
+         * If replacement is cheaper:
+         * refundAmount > 0
+         *
+         * If replacement is more expensive:
+         * refundAmount = 0
+         * The difference is paid by customer.
+         */
+        exchangeTransaction.RefundAmount__c =
+            refundAmount;
+
+        insert exchangeTransaction;
+
+
+        // --------------------------------------------------------
+        // CREATE ORIGINAL PRODUCT RETURN LINE
+        // --------------------------------------------------------
+
+        Return_Exchange_Line_Item__c originalReturnLine =
+            new Return_Exchange_Line_Item__c();
+
+        originalReturnLine.Return_Transaction__c =
+            exchangeTransaction.Id;
+
+        originalReturnLine.Order_Line_Item__c =
+            originalLine.Id;
+
+        originalReturnLine.Product__c =
+            originalLine.Product__c;
+
+        originalReturnLine.Product_Varient__c =
+            originalLine.Product_Varient__c;
+
+        originalReturnLine.Quantity__c =
+            quantity;
+
+        originalReturnLine.UnitPrice__c =
+            originalUnitPrice;
+
+        originalReturnLine.RefundAmount__c =
+            originalAmount;
+
+        originalReturnLine.Reason__c =
+            'Exchange - Original Product';
+
+        insert originalReturnLine;
+
+
+        // --------------------------------------------------------
+        // RETURN OLD PRODUCT TO INVENTORY
+        // --------------------------------------------------------
+
+        if (
+            originalLine.Outlet_Inventory_Line_Item__c != null
+        ) {
+
+            Outlet_Inventory_Line_Item__c oldInventory = [
+                SELECT
+                    Id,
+                    Quantity__c
+                FROM Outlet_Inventory_Line_Item__c
+                WHERE Id =
+                    :originalLine.Outlet_Inventory_Line_Item__c
+                FOR UPDATE
+            ];
+
+            Decimal oldInventoryQuantity =
+                oldInventory.Quantity__c == null
+                    ? 0
+                    : oldInventory.Quantity__c;
+
+            oldInventory.Quantity__c =
+                oldInventoryQuantity + quantity;
+
+            update oldInventory;
+        }
+
+
+        // --------------------------------------------------------
+        // REMOVE REPLACEMENT PRODUCT FROM INVENTORY
+        // --------------------------------------------------------
+
+        replacementInventory.Quantity__c =
+            availableQuantity - quantity;
+
+        update replacementInventory;
+
+
+        // --------------------------------------------------------
+        // CREATE REPLACEMENT PRODUCT LINE
+        // --------------------------------------------------------
+
+        Return_Exchange_Line_Item__c replacementLine =
+            new Return_Exchange_Line_Item__c();
+
+        replacementLine.Return_Transaction__c =
+            exchangeTransaction.Id;
+
+        replacementLine.Product__c =
+            replacementProductId;
+
+        replacementLine.Product_Varient__c =
+            replacementVariantId;
+
+        replacementLine.Quantity__c =
+            quantity;
+
+        replacementLine.UnitPrice__c =
+            replacementUnitPrice;
+
+        replacementLine.RefundAmount__c =
+            replacementAmount;
+
+        replacementLine.Reason__c =
+            'Exchange - Replacement Product';
+
+        insert replacementLine;
+
+
+        // --------------------------------------------------------
+        // RETURN TRANSACTION ID
+        // --------------------------------------------------------
+
+        return exchangeTransaction.Id;
+    }
+
+
+    // ============================================================
+    // WRAPPER FOR ORDER LINES
     // ============================================================
 
     public class ReturnOrderLineWrapper {
@@ -616,7 +899,7 @@ public with sharing class ReturnExchangeController {
 
 
     // ============================================================
-    // RETURN LINE INPUT
+    // INPUT FOR RETURN
     // ============================================================
 
     public class ReturnLineInput {
