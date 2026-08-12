@@ -14,8 +14,8 @@ export default class ReturnExchange extends LightningElement {
     @api orderId;
     @api customerId;
     @api outletId;
-
     @api isOpen = false;
+    @api originalGrandTotal = 0;
 
     @track returnOrderLines = [];
 
@@ -196,6 +196,27 @@ export default class ReturnExchange extends LightningElement {
 
     }
 
+    get totalReturnAmount() {
+        return this.returnOrderLines.reduce((total, line) => {
+            const quantity = Number(line.returnQuantity) || 0;
+            const unitPrice = Number(line.unitPrice) || 0;
+
+            return total + (quantity * unitPrice);
+        }, 0);
+    }
+
+    get amountAfterReturn() {
+        const originalTotal =
+            Number(this.originalGrandTotal) || 0;
+
+        const returnAmount =
+            Number(this.totalReturnAmount) || 0;
+
+        return Math.max(
+            0,
+            originalTotal - returnAmount
+        );
+    }
 
     /*
      * PROCESS RETURN

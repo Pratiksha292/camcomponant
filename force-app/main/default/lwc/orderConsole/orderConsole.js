@@ -35,6 +35,7 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
     @track selectedReturnOrderId = null;
     @track selectedReturnCustomerId = null;
     @track selectedReturnOutletId = null;
+    @track selectedReturnOrderTotal = 0;
 
     // Invoice
     subTotal = 0;
@@ -789,68 +790,71 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
     } 
 
     handleReturnExchange(event) {
-        console.log('========== RETURN / EXCHANGE CLICKED ==========');
+    console.log('========== RETURN / EXCHANGE CLICKED ==========');
 
-        const orderId = event.currentTarget.dataset.id;
+    const orderId = event.currentTarget.dataset.id;
 
-        console.log('Clicked Order Id:', orderId);
-        console.log('Recent Orders:', JSON.stringify(this.recentOrders));
-
-        if (!orderId) {
-            console.error('Order Id is missing from button.');
-            this.showToast(
-                'Error',
-                'Order Id was not found.',
-                'error'
-            );
-            return;
-        }
-
-        const selectedOrder = this.recentOrders.find(
-            order => order.Id === orderId
+    if (!orderId) {
+        this.showToast(
+            'Error',
+            'Order Id was not found.',
+            'error'
         );
-
-        if (!selectedOrder) {
-            console.error(
-                'Order not found in recentOrders:',
-                orderId
-            );
-
-            this.showToast(
-                'Error',
-                'Selected order could not be found.',
-                'error'
-            );
-
-            return;
-        }
-
-        console.log(
-            'Selected Order:',
-            JSON.stringify(selectedOrder)
-        );
-
-        this.selectedReturnOrderId = selectedOrder.Id;
-        this.selectedReturnCustomerId = selectedOrder.CustomerId || this.selectedCustomerId;
-        this.selectedReturnOutletId = this.selectedOutletId;
-
-        console.log(
-            'Return Order Id:',
-            this.selectedReturnOrderId
-        );
-
-        console.log(
-            'Return Customer Id:',
-            this.selectedReturnCustomerId
-        );
-
-        console.log(
-            'Return Outlet Id:',
-            this.selectedReturnOutletId
-        );
-
-        this.showReturnExchange = true;
+        return;
     }
+
+    const selectedOrder = this.recentOrders.find(
+        order => order.Id === orderId
+    );
+
+    if (!selectedOrder) {
+        this.showToast(
+            'Error',
+            'Selected order could not be found.',
+            'error'
+        );
+        return;
+    }
+
+    console.log(
+        'Selected Order:',
+        JSON.stringify(selectedOrder)
+    );
+
+    this.selectedReturnOrderId = selectedOrder.Id;
+
+    this.selectedReturnCustomerId =
+        selectedOrder.CustomerId ||
+        this.selectedCustomerId;
+
+    this.selectedReturnOutletId =
+        this.selectedOutletId;
+
+    this.selectedReturnOrderTotal =
+        Number(selectedOrder.TotalAmount) || 0;
+
+    console.log(
+        'Return Order Id:',
+        this.selectedReturnOrderId
+    );
+
+    console.log(
+        'Return Customer Id:',
+        this.selectedReturnCustomerId
+    );
+
+    console.log(
+        'Return Outlet Id:',
+        this.selectedReturnOutletId
+    );
+
+    console.log(
+        'Original Order Grand Total:',
+        this.selectedReturnOrderTotal
+    );
+
+    this.showReturnExchange = true;
+}
 
     handleCloseReturnExchange() {
         this.showReturnExchange = false;
@@ -913,16 +917,10 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
 
                     let amount = 0;
 
-                    if (
-                        order.TaxableAmount__c != null
-                    ) {
-                        amount =
-                            order.TaxableAmount__c;
-                    } else if (
-                        order.TotalAmount__c != null
-                    ) {
-                        amount =
-                            order.TotalAmount__c;
+                    if (order.TotalAmount__c != null) {
+                        amount = Number(order.TotalAmount__c);
+                    } else if (order.TaxableAmount__c != null) {
+                        amount = Number(order.TaxableAmount__c);
                     }
 
                     return {
@@ -986,7 +984,7 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
                     this.template.querySelector(
                         selector
                     );
-            } catch (error) {
+            } catch {
                 continue;
             }
 
@@ -1011,4 +1009,5 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
             todaysOrdersComponent.fetchRecentOrders();
         }
     }
+    
 }

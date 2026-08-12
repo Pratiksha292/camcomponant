@@ -1,5 +1,9 @@
 public with sharing class ReturnExchangeController {
 
+    // ============================================================
+    // GET ORDER LINES
+    // ============================================================
+
     @AuraEnabled(cacheable=true)
     public static List<ReturnOrderLineWrapper> getOrderLines(Id orderId) {
 
@@ -31,56 +35,27 @@ public with sharing class ReturnExchangeController {
             ORDER BY CreatedDate ASC
         ];
 
-        if (lines.isEmpty()) {
-            return result;
-        }
-
-        /*
-         * Find quantities already returned
-         */
-        Set<Id> orderLineIds = new Set<Id>();
-
-        for (Order_Line_Item__c line : lines) {
-            orderLineIds.add(line.Id);
-        }
-
-        Map<Id, Decimal> alreadyReturnedByLine = new Map<Id, Decimal>();
-
-        for (Return_Exchange_Line_Item__c returnLine : [
-            SELECT
-                Order_Line_Item__c,
-                Quantity__c,
-                Return_Transaction__r.Transaction_Type__c,
-                Return_Transaction__r.Status__c
-            FROM Return_Exchange_Line_Item__c
-            WHERE Order_Line_Item__c IN :orderLineIds
-            AND Return_Transaction__r.Transaction_Type__c = 'Return'
-            AND Return_Transaction__r.Status__c = 'Completed'
-        ]) {
-
-            if (returnLine.Order_Line_Item__c == null) {
-                continue;
-            }
-
-            Decimal returnedQty = returnLine.Quantity__c == null ? 0 : returnLine.Quantity__c;
-
-            Decimal currentQty = alreadyReturnedByLine.containsKey(returnLine.Order_Line_Item__c)
-                ? alreadyReturnedByLine.get(returnLine.Order_Line_Item__c)
-                : 0;
-
-            alreadyReturnedByLine.put(
-                returnLine.Order_Line_Item__c,
-                currentQty + returnedQty
-            );
-        }
-
         for (Order_Line_Item__c line : lines) {
 
-            ReturnOrderLineWrapper row = new ReturnOrderLineWrapper();
+            ReturnOrderLineWrapper row =
+                new ReturnOrderLineWrapper();
+
+            // ----------------------------------------------------
+            // IDs
+            // ----------------------------------------------------
 
             row.id = line.Id;
+
             row.productId = line.Product__c;
+
             row.variantId = line.Product_Varient__c;
+
+            row.outletInventoryLineItemId =
+                line.Outlet_Inventory_Line_Item__c;
+
+            // ----------------------------------------------------
+            // PRODUCT INFORMATION
+            // ----------------------------------------------------
 
             row.productName =
                 line.Product__r != null
@@ -102,24 +77,47 @@ public with sharing class ReturnExchangeController {
                     ? line.Product_Varient__r.Colour__c
                     : '';
 
-            Decimal originalQty = line.Quantity__c == null ? 0 : line.Quantity__c;
+            // ----------------------------------------------------
+            // QUANTITY
+            // ----------------------------------------------------
 
-            Decimal alreadyReturned = alreadyReturnedByLine.containsKey(line.Id)
-                ? alreadyReturnedByLine.get(line.Id)
-                : 0;
+            Decimal purchasedQuantity =
+                line.Quantity__c != null
+                    ? line.Quantity__c
+                    : 0;
 
-            Decimal remainingQty = originalQty - alreadyReturned;
+            row.originalQuantity = purchasedQuantity;
 
-            if (remainingQty < 0) {
-                remainingQty = 0;
-            }
+            row.maxReturnQuantity = purchasedQuantity;
 
-            row.originalQuantity = originalQty;
-            row.maxReturnQuantity = remainingQty;
             row.returnQuantity = 0;
 
-            row.unitPrice = line.Unit_Price__c == null ? 0 : line.Unit_Price__c;
-            row.outletInventoryLineItemId = line.Outlet_Inventory_Line_Item__c;
+            // ----------------------------------------------------
+            // PRICE
+            //
+            // Priority:
+            // 1. Unit_Price__c
+            // 2. MRP__c
+            // 3. 0
+            // ----------------------------------------------------
+
+            Decimal unitPrice = 0;
+
+            if (
+                line.Unit_Price__c != null &&
+                line.Unit_Price__c > 0
+            ) {
+                unitPrice = line.Unit_Price__c;
+            }
+            else if (
+                line.MRP__c != null &&
+                line.MRP__c > 0
+            ) {
+                unitPrice = line.MRP__c;
+            }
+
+            row.unitPrice = unitPrice;
+
             row.reason = '';
 
             result.add(row);
@@ -129,6 +127,10 @@ public with sharing class ReturnExchangeController {
     }
 
 
+    // ============================================================
+    // PROCESS RETURN
+    // ============================================================
+
     @AuraEnabled
     public static Id processReturn(
         Id orderId,
@@ -137,24 +139,47 @@ public with sharing class ReturnExchangeController {
         List<ReturnLineInput> returnLines
     ) {
 
+        // --------------------------------------------------------
+        // BASIC VALIDATION
+        // --------------------------------------------------------
+
         if (orderId == null) {
-            throw new AuraHandledException('Order Id is required.');
+            throw new AuraHandledException(
+                'Order Id is required.'
+            );
         }
 
         if (customerId == null) {
-            throw new AuraHandledException('Customer is required.');
+            throw new AuraHandledException(
+                'Customer is required.'
+            );
         }
 
         if (outletId == null) {
-            throw new AuraHandledException('Outlet is required.');
+            throw new AuraHandledException(
+                'Outlet is required.'
+            );
         }
 
-        if (returnLines == null || returnLines.isEmpty()) {
-            throw new AuraHandledException('Please select at least one product to return.');
+        if (
+            returnLines == null ||
+            returnLines.isEmpty()
+        ) {
+            throw new AuraHandledException(
+                'Please select at least one product to return.'
+            );
         }
 
-        List<ReturnLineInput> validLines = new List<ReturnLineInput>();
-        Set<Id> orderLineIds = new Set<Id>();
+
+        // --------------------------------------------------------
+        // FILTER VALID RETURN LINES
+        // --------------------------------------------------------
+
+        List<ReturnLineInput> validLines =
+            new List<ReturnLineInput>();
+
+        Set<Id> orderLineIds =
+            new Set<Id>();
 
         for (ReturnLineInput line : returnLines) {
 
@@ -168,113 +193,313 @@ public with sharing class ReturnExchangeController {
             }
 
             validLines.add(line);
-            orderLineIds.add(line.orderLineItemId);
+
+            orderLineIds.add(
+                line.orderLineItemId
+            );
         }
+
 
         if (validLines.isEmpty()) {
-            throw new AuraHandledException('Please enter a return quantity for at least one product.');
+            throw new AuraHandledException(
+                'Please enter a return quantity for at least one product.'
+            );
         }
 
+
+        // --------------------------------------------------------
+        // GET ORIGINAL ORDER LINES
+        // --------------------------------------------------------
+
         Map<Id, Order_Line_Item__c> orderLineMap =
-            new Map<Id, Order_Line_Item__c>([
-                SELECT
-                    Id,
-                    Order__c,
-                    Product__c,
-                    Product_Varient__c,
-                    Quantity__c,
-                    Unit_Price__c,
-                    Outlet_Inventory_Line_Item__c
-                FROM Order_Line_Item__c
-                WHERE Id IN :orderLineIds
-                AND Order__c = :orderId
-            ]);
+            new Map<Id, Order_Line_Item__c>(
+                [
+                    SELECT
+                        Id,
+                        Order__c,
+                        Product__c,
+                        Product_Varient__c,
+                        Quantity__c,
+                        Unit_Price__c,
+                        MRP__c,
+                        Outlet_Inventory_Line_Item__c
+                    FROM Order_Line_Item__c
+                    WHERE Id IN :orderLineIds
+                    AND Order__c = :orderId
+                ]
+            );
+
+
+        // --------------------------------------------------------
+        // CALCULATE TOTAL REFUND
+        // --------------------------------------------------------
 
         Decimal totalRefund = 0;
 
+
         for (ReturnLineInput line : validLines) {
 
-            Order_Line_Item__c originalLine = orderLineMap.get(line.orderLineItemId);
+            Order_Line_Item__c originalLine =
+                orderLineMap.get(
+                    line.orderLineItemId
+                );
+
 
             if (originalLine == null) {
-                throw new AuraHandledException('Invalid order line selected.');
+                throw new AuraHandledException(
+                    'Invalid order line selected.'
+                );
             }
 
-            Decimal purchasedQty = originalLine.Quantity__c == null ? 0 : originalLine.Quantity__c;
+
+            // ----------------------------------------------------
+            // PURCHASED QUANTITY
+            // ----------------------------------------------------
+
+            Decimal purchasedQty =
+                originalLine.Quantity__c != null
+                    ? originalLine.Quantity__c
+                    : 0;
+
 
             if (line.quantity > purchasedQty) {
-                throw new AuraHandledException('Return quantity cannot exceed purchased quantity.');
+
+                throw new AuraHandledException(
+                    'Return quantity cannot exceed purchased quantity.'
+                );
             }
 
-            Decimal unitPrice = originalLine.Unit_Price__c == null ? 0 : originalLine.Unit_Price__c;
 
-            totalRefund += unitPrice * line.quantity;
+            // ----------------------------------------------------
+            // UNIT PRICE
+            //
+            // IMPORTANT:
+            // Same price logic as getOrderLines()
+            //
+            // 1. Unit Price
+            // 2. MRP
+            // 3. 0
+            // ----------------------------------------------------
+
+            Decimal unitPrice = 0;
+
+
+            if (
+                originalLine.Unit_Price__c != null &&
+                originalLine.Unit_Price__c > 0
+            ) {
+
+                unitPrice =
+                    originalLine.Unit_Price__c;
+
+            }
+            else if (
+                originalLine.MRP__c != null &&
+                originalLine.MRP__c > 0
+            ) {
+
+                unitPrice =
+                    originalLine.MRP__c;
+            }
+
+
+            // ----------------------------------------------------
+            // REFUND FOR THIS LINE
+            // ----------------------------------------------------
+
+            Decimal lineRefund =
+                unitPrice * line.quantity;
+
+
+            totalRefund += lineRefund;
         }
 
-        Return_Exchange__c returnTransaction = new Return_Exchange__c();
 
-        returnTransaction.Original_Order__c = orderId;
-        returnTransaction.Customer__c = customerId;
-        returnTransaction.Outlet__c = outletId;
-        returnTransaction.ReturnDate__c = Date.today();
-        returnTransaction.Transaction_Type__c = 'Return';
-        returnTransaction.Status__c = 'Completed';
-        returnTransaction.RefundAmount__c = totalRefund;
+        // --------------------------------------------------------
+        // CREATE RETURN TRANSACTION
+        // --------------------------------------------------------
+
+        Return_Exchange__c returnTransaction =
+            new Return_Exchange__c();
+
+
+        returnTransaction.Original_Order__c =
+            orderId;
+
+        returnTransaction.Customer__c =
+            customerId;
+
+        returnTransaction.Outlet__c =
+            outletId;
+
+        returnTransaction.ReturnDate__c =
+            Date.today();
+
+        returnTransaction.Transaction_Type__c =
+            'Return';
+
+        returnTransaction.Status__c =
+            'Completed';
+
+        returnTransaction.RefundAmount__c =
+            totalRefund;
+
 
         insert returnTransaction;
 
-        List<Return_Exchange_Line_Item__c> returnLineItems = new List<Return_Exchange_Line_Item__c>();
+
+        // --------------------------------------------------------
+        // CREATE RETURN LINE ITEMS
+        // --------------------------------------------------------
+
+        List<Return_Exchange_Line_Item__c>
+            returnLineItems =
+                new List<Return_Exchange_Line_Item__c>();
+
 
         for (ReturnLineInput line : validLines) {
 
-            Order_Line_Item__c originalLine = orderLineMap.get(line.orderLineItemId);
+            Order_Line_Item__c originalLine =
+                orderLineMap.get(
+                    line.orderLineItemId
+                );
 
-            Decimal unitPrice = originalLine.Unit_Price__c == null ? 0 : originalLine.Unit_Price__c;
 
-            Return_Exchange_Line_Item__c returnLine = new Return_Exchange_Line_Item__c();
+            // ----------------------------------------------------
+            // SAME PRICE LOGIC
+            // ----------------------------------------------------
 
-            returnLine.Return_Transaction__c = returnTransaction.Id;
-            returnLine.Order_Line_Item__c = originalLine.Id;
-            returnLine.Product__c = originalLine.Product__c;
-            returnLine.Product_Varient__c = originalLine.Product_Varient__c;
-            returnLine.Quantity__c = line.quantity;
-            returnLine.UnitPrice__c = unitPrice;
-            returnLine.RefundAmount__c = unitPrice * line.quantity;
-            returnLine.Reason__c = line.reason;
+            Decimal unitPrice = 0;
 
-            returnLineItems.add(returnLine);
+
+            if (
+                originalLine.Unit_Price__c != null &&
+                originalLine.Unit_Price__c > 0
+            ) {
+
+                unitPrice =
+                    originalLine.Unit_Price__c;
+
+            }
+            else if (
+                originalLine.MRP__c != null &&
+                originalLine.MRP__c > 0
+            ) {
+
+                unitPrice =
+                    originalLine.MRP__c;
+            }
+
+
+            // ----------------------------------------------------
+            // CALCULATE LINE REFUND
+            // ----------------------------------------------------
+
+            Decimal lineRefund =
+                unitPrice * line.quantity;
+
+
+            // ----------------------------------------------------
+            // CREATE RETURN LINE
+            // ----------------------------------------------------
+
+            Return_Exchange_Line_Item__c returnLine =
+                new Return_Exchange_Line_Item__c();
+
+
+            returnLine.Return_Transaction__c =
+                returnTransaction.Id;
+
+            returnLine.Order_Line_Item__c =
+                originalLine.Id;
+
+            returnLine.Product__c =
+                originalLine.Product__c;
+
+            returnLine.Product_Varient__c =
+                originalLine.Product_Varient__c;
+
+            returnLine.Quantity__c =
+                line.quantity;
+
+            returnLine.UnitPrice__c =
+                unitPrice;
+
+            returnLine.RefundAmount__c =
+                lineRefund;
+
+            returnLine.Reason__c =
+                line.reason;
+
+
+            returnLineItems.add(
+                returnLine
+            );
         }
 
-        insert returnLineItems;
 
-        Set<Id> inventoryIds = new Set<Id>();
+        if (!returnLineItems.isEmpty()) {
+            insert returnLineItems;
+        }
+
+
+        // --------------------------------------------------------
+        // UPDATE INVENTORY
+        // --------------------------------------------------------
+
+        Set<Id> inventoryIds =
+            new Set<Id>();
+
 
         for (ReturnLineInput line : validLines) {
 
-            Order_Line_Item__c originalLine = orderLineMap.get(line.orderLineItemId);
+            Order_Line_Item__c originalLine =
+                orderLineMap.get(
+                    line.orderLineItemId
+                );
+
 
             if (
                 originalLine != null &&
                 originalLine.Outlet_Inventory_Line_Item__c != null
             ) {
-                inventoryIds.add(originalLine.Outlet_Inventory_Line_Item__c);
+
+                inventoryIds.add(
+                    originalLine.Outlet_Inventory_Line_Item__c
+                );
             }
         }
 
+
         if (!inventoryIds.isEmpty()) {
 
-            List<Outlet_Inventory_Line_Item__c> inventoryList = [
-                SELECT Id, Quantity__c
-                FROM Outlet_Inventory_Line_Item__c
-                WHERE Id IN :inventoryIds
-                FOR UPDATE
-            ];
+            List<Outlet_Inventory_Line_Item__c>
+                inventoryList = [
 
-            Map<Id, Decimal> returnedQtyByInventory = new Map<Id, Decimal>();
+                    SELECT
+                        Id,
+                        Quantity__c
+
+                    FROM Outlet_Inventory_Line_Item__c
+
+                    WHERE Id IN :inventoryIds
+
+                    FOR UPDATE
+                ];
+
+
+            Map<Id, Decimal>
+                returnedQtyByInventory =
+                    new Map<Id, Decimal>();
+
 
             for (ReturnLineInput line : validLines) {
 
-                Order_Line_Item__c originalLine = orderLineMap.get(line.orderLineItemId);
+                Order_Line_Item__c originalLine =
+                    orderLineMap.get(
+                        line.orderLineItemId
+                    );
+
 
                 if (
                     originalLine == null ||
@@ -283,60 +508,126 @@ public with sharing class ReturnExchangeController {
                     continue;
                 }
 
-                Id inventoryId = originalLine.Outlet_Inventory_Line_Item__c;
 
-                Decimal current = returnedQtyByInventory.containsKey(inventoryId)
-                    ? returnedQtyByInventory.get(inventoryId)
-                    : 0;
+                Id inventoryId =
+                    originalLine.Outlet_Inventory_Line_Item__c;
 
-                returnedQtyByInventory.put(inventoryId, current + line.quantity);
+
+                Decimal current =
+                    returnedQtyByInventory.containsKey(
+                        inventoryId
+                    )
+                        ? returnedQtyByInventory.get(
+                            inventoryId
+                        )
+                        : 0;
+
+
+                returnedQtyByInventory.put(
+                    inventoryId,
+                    current + line.quantity
+                );
             }
 
-            for (Outlet_Inventory_Line_Item__c inventory : inventoryList) {
 
-                Decimal currentQty = inventory.Quantity__c == null ? 0 : inventory.Quantity__c;
+            for (
+                Outlet_Inventory_Line_Item__c inventory
+                : inventoryList
+            ) {
 
-                Decimal returnedQty = returnedQtyByInventory.containsKey(inventory.Id)
-                    ? returnedQtyByInventory.get(inventory.Id)
-                    : 0;
+                Decimal currentQty =
+                    inventory.Quantity__c != null
+                        ? inventory.Quantity__c
+                        : 0;
 
-                inventory.Quantity__c = currentQty + returnedQty;
+
+                Decimal returnedQty =
+                    returnedQtyByInventory.containsKey(
+                        inventory.Id
+                    )
+                        ? returnedQtyByInventory.get(
+                            inventory.Id
+                        )
+                        : 0;
+
+
+                inventory.Quantity__c =
+                    currentQty + returnedQty;
             }
+
 
             update inventoryList;
         }
+
+
+        // --------------------------------------------------------
+        // RETURN TRANSACTION ID
+        // --------------------------------------------------------
 
         return returnTransaction.Id;
     }
 
 
+    // ============================================================
+    // RETURN ORDER LINE WRAPPER
+    // ============================================================
+
     public class ReturnOrderLineWrapper {
 
-        @AuraEnabled public Id id;
-        @AuraEnabled public Id productId;
-        @AuraEnabled public Id variantId;
-        @AuraEnabled public String productName;
-        @AuraEnabled public String variantName;
-        @AuraEnabled public String size;
-        @AuraEnabled public String colour;
-        @AuraEnabled public Decimal originalQuantity;
-        @AuraEnabled public Decimal maxReturnQuantity;
-        @AuraEnabled public Decimal returnQuantity;
-        @AuraEnabled public Decimal unitPrice;
-        @AuraEnabled public String reason;
-        @AuraEnabled public Id outletInventoryLineItemId;
+        @AuraEnabled
+        public Id id;
+
+        @AuraEnabled
+        public Id productId;
+
+        @AuraEnabled
+        public Id variantId;
+
+        @AuraEnabled
+        public String productName;
+
+        @AuraEnabled
+        public String variantName;
+
+        @AuraEnabled
+        public String size;
+
+        @AuraEnabled
+        public String colour;
+
+        @AuraEnabled
+        public Decimal originalQuantity;
+
+        @AuraEnabled
+        public Decimal maxReturnQuantity;
+
+        @AuraEnabled
+        public Decimal returnQuantity;
+
+        @AuraEnabled
+        public Decimal unitPrice;
+
+        @AuraEnabled
+        public String reason;
+
+        @AuraEnabled
+        public Id outletInventoryLineItemId;
     }
 
 
+    // ============================================================
+    // RETURN LINE INPUT
+    // ============================================================
+
     public class ReturnLineInput {
 
-    @AuraEnabled
-    public Id orderLineItemId { get; set; }
+        @AuraEnabled
+        public Id orderLineItemId { get; set; }
 
-    @AuraEnabled
-    public Decimal quantity { get; set; }
+        @AuraEnabled
+        public Decimal quantity { get; set; }
 
-    @AuraEnabled
-    public String reason { get; set; }
-}
+        @AuraEnabled
+        public String reason { get; set; }
+    }
 }
