@@ -1,0 +1,51 @@
+.search-results {
+    border: 1px solid #d8dde6;
+    border-radius: 4px;
+    background: white;
+    max-height: 200px;
+    overflow-y: auto;
+    margin-top: 4px;
+}
+
+.search-result {
+    padding: 10px;
+    border-bottom: 1px solid #eeeeee;
+    cursor: pointer;
+}
+
+.search-result:hover {
+    background: #f3f6f9;
+}
+
+.selected-record {
+    margin-top: 10px;
+    padding: 10px;
+    border: 1px solid #d8dde6;
+    border-radius: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.summary-box {
+    padding: 15px;
+    background: #f3f6f9;
+    border-radius: 5px;
+}
+
+.summary-box h3 {
+    font-weight: 600;
+    font-size: 16px;
+    margin-bottom: 10px;
+}
+
+.summary-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid #d8dde6;
+}
+
+.summary-row:last-child {
+    border-bottom: none;
+}

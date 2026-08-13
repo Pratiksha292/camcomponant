@@ -1,13 +1,6 @@
 public with sharing class OrderConsoleController {
-
-    /*
-    =====================================================
-    SEARCH CUSTOMER
-    =====================================================
-    */
     @AuraEnabled(cacheable=true)
     public static List<Contact> searchCustomer(String searchText) {
-
         if (String.isBlank(searchText)) {
             return new List<Contact>();
         }
@@ -15,14 +8,7 @@ public with sharing class OrderConsoleController {
         searchText = '%' + searchText + '%';
 
         return [
-            SELECT Id,
-                   Name,
-                   Phone,
-                   Email,
-                   MailingStreet,
-                   MailingCity,
-                   Outlet__c,
-                   RecordTypeId
+            SELECT Id, Name, Phone, Email, MailingStreet, MailingCity, Outlet__c, RecordTypeId
             FROM Contact
             WHERE RecordType.DeveloperName = 'Customer'
             AND Name LIKE :searchText
@@ -31,11 +17,6 @@ public with sharing class OrderConsoleController {
         ];
     }
 
-    /*
-    =====================================================
-    CREATE CUSTOMER
-    =====================================================
-    */
     @AuraEnabled
     public static Contact createCustomer(
         String customerName,
@@ -44,14 +25,12 @@ public with sharing class OrderConsoleController {
         String address,
         Id outletId
     ) {
-
         Id rtId = Schema.SObjectType.Contact
             .getRecordTypeInfosByDeveloperName()
             .get('Customer')
             .getRecordTypeId();
 
         Contact c = new Contact();
-
         c.RecordTypeId = rtId;
         c.Phone = phone;
         c.Email = email;
@@ -62,14 +41,11 @@ public with sharing class OrderConsoleController {
         String lastName = customerName;
 
         if (!String.isBlank(customerName) && customerName.contains(' ')) {
-
             List<String> names = customerName.split(' ');
-
             firstName = names[0];
             lastName = '';
 
             for (Integer i = 1; i < names.size(); i++) {
-
                 lastName += names[i];
 
                 if (i < names.size() - 1) {
@@ -84,26 +60,15 @@ public with sharing class OrderConsoleController {
         insert c;
 
         return [
-            SELECT Id,
-                   Name,
-                   Phone,
-                   Email,
-                   MailingStreet,
-                   Outlet__c
+            SELECT Id, Name, Phone, Email, MailingStreet, Outlet__c
             FROM Contact
             WHERE Id = :c.Id
             LIMIT 1
         ];
     }
 
-    /*
-    =====================================================
-    SEARCH OUTLET (ACCOUNT LOOKUP)
-    =====================================================
-    */
     @AuraEnabled(cacheable=true)
     public static List<Account> searchOutlet(String searchText) {
-
         if (String.isBlank(searchText)) {
             return new List<Account>();
         }
@@ -111,9 +76,7 @@ public with sharing class OrderConsoleController {
         searchText = '%' + searchText + '%';
 
         return [
-            SELECT
-                Id,
-                Name
+            SELECT Id, Name
             FROM Account
             WHERE Name LIKE :searchText
             ORDER BY Name
@@ -121,276 +84,290 @@ public with sharing class OrderConsoleController {
         ];
     }
 
-    /*
-    =====================================================
-    PRODUCT SEARCH WRAPPER
-    =====================================================
-
     public class ProductSearchWrapper {
+        @AuraEnabled public Id inventoryId;
+        @AuraEnabled public Id productId;
+        @AuraEnabled public Id variantId;
+        @AuraEnabled public String productName;
+        @AuraEnabled public String colour;
+        @AuraEnabled public String size;
+        @AuraEnabled public Decimal mrp;
+        @AuraEnabled public Decimal quantityAvailable;
+    }
 
-        @AuraEnabled
-        public Id inventoryId;
+    public class DefectProductWrapper {
+        @AuraEnabled public Id Id;
+        @AuraEnabled public String ProductName;
+        @AuraEnabled public Decimal Quantity;
+    }
 
-        @AuraEnabled
-        public Id productId;
+    @AuraEnabled(cacheable=true)
+    public static List<ProductSearchWrapper> searchProducts(
+        Id outletId,
+        String searchText
+    ) {
+        List<ProductSearchWrapper> products = new List<ProductSearchWrapper>();
 
-        @AuraEnabled
-        public Id variantId;
+        if (outletId == null) {
+            return products;
+        }
 
-        @AuraEnabled
-        public String productName;
+        String keyword;
 
-        @AuraEnabled
-        public String colour;
+        if (String.isBlank(searchText)) {
+            keyword = null;
+        } else {
+            keyword = '%' + searchText.trim() + '%';
+        }
 
-        @AuraEnabled
-        public String size;
+        List<Outlet_Inventory_Line_Item__c> inventoryList;
 
-        @AuraEnabled
-        public Decimal mrp;
+        if (keyword == null) {
+            inventoryList = [
+                SELECT Id,
+                       Quantity__c,
+                       Product__c,
+                       Product__r.Name,
+                       Product__r.MRP__c,
+                       Product_Varient__c,
+                       Product_Varient__r.Size__c,
+                       Product_Varient__r.Colour__c,
+                       Outlet_Inventory__r.Outlet__c
+                FROM Outlet_Inventory_Line_Item__c
+                WHERE Outlet_Inventory__r.Outlet__c = :outletId
+                AND Quantity__c > 0
+                ORDER BY Product__r.Name
+                LIMIT 100
+            ];
+        } else {
+            inventoryList = [
+                SELECT Id,
+                       Quantity__c,
+                       Product__c,
+                       Product__r.Name,
+                       Product__r.MRP__c,
+                       Product_Varient__c,
+                       Product_Varient__r.Size__c,
+                       Product_Varient__r.Colour__c,
+                       Outlet_Inventory__r.Outlet__c
+                FROM Outlet_Inventory_Line_Item__c
+                WHERE Outlet_Inventory__r.Outlet__c = :outletId
+                AND Quantity__c > 0
+                AND Product__r.Name LIKE :keyword
+                ORDER BY Product__r.Name
+                LIMIT 20
+            ];
+        }
 
-        @AuraEnabled
-        public Decimal quantityAvailable;
-
-    }*/
-/*
-=====================================================
-SEARCH PRODUCTS FROM OUTLET INVENTORY
-=====================================================
-*/
-@AuraEnabled(cacheable=true)
-public static List<ProductSearchWrapper> searchProducts(
-    Id outletId,
-    String searchText
-) {
-
-    List<ProductSearchWrapper> products =
-        new List<ProductSearchWrapper>();
-
-    /*
-    =====================================================
-    OUTLET IS REQUIRED
-    =====================================================
-    */
-
-    if (outletId == null) {
+        for (Outlet_Inventory_Line_Item__c inv : inventoryList) {
+            ProductSearchWrapper row = new ProductSearchWrapper();
+            row.inventoryId = inv.Id;
+            row.productId = inv.Product__c;
+            row.variantId = inv.Product_Varient__c;
+            row.productName = inv.Product__r.Name;
+            row.colour = inv.Product_Varient__r.Colour__c;
+            row.size = inv.Product_Varient__r.Size__c;
+            row.mrp = inv.Product__r.MRP__c;
+            row.quantityAvailable = inv.Quantity__c;
+            products.add(row);
+        }
 
         return products;
-
     }
-
-
-    /*
-    =====================================================
-    PREPARE SEARCH KEYWORD
-    =====================================================
-    */
-
-    String keyword;
-
-    if (String.isBlank(searchText)) {
-
-        /*
-        Empty search means:
-        LOAD ALL PRODUCTS
-        */
-
-        keyword = null;
-
-    } else {
-
-        keyword = '%' + searchText.trim() + '%';
-
-    }
-
-
-    /*
-    =====================================================
-    QUERY INVENTORY
-    =====================================================
-    */
-
-    List<Outlet_Inventory_Line_Item__c> inventoryList;
-
-
-    /*
-    =====================================================
-    IF SEARCH TEXT IS EMPTY
-    LOAD ALL AVAILABLE PRODUCTS
-    =====================================================
-    */
-
-    if (keyword == null) {
-
-        inventoryList = [
-
-            SELECT
-                Id,
-                Quantity__c,
-
-                Product__c,
-                Product__r.Name,
-                Product__r.MRP__c,
-
-                Product_Varient__c,
-                Product_Varient__r.Size__c,
-                Product_Varient__r.Colour__c,
-
-                Outlet_Inventory__r.Outlet__c
-
-            FROM Outlet_Inventory_Line_Item__c
-
-            WHERE Outlet_Inventory__r.Outlet__c = :outletId
-
-            AND Quantity__c > 0
-
-            ORDER BY Product__r.Name
-
-            LIMIT 100
-
-        ];
-
-    }
-
-
-    /*
-    =====================================================
-    IF SEARCH TEXT IS PROVIDED
-    SEARCH PRODUCT NAME
-    =====================================================
-    */
-
-    else {
-
-        inventoryList = [
-
-            SELECT
-                Id,
-                Quantity__c,
-
-                Product__c,
-                Product__r.Name,
-                Product__r.MRP__c,
-
-                Product_Varient__c,
-                Product_Varient__r.Size__c,
-                Product_Varient__r.Colour__c,
-
-                Outlet_Inventory__r.Outlet__c
-
-            FROM Outlet_Inventory_Line_Item__c
-
-            WHERE Outlet_Inventory__r.Outlet__c = :outletId
-
-            AND Quantity__c > 0
-
-            AND Product__r.Name LIKE :keyword
-
-            ORDER BY Product__r.Name
-
-            LIMIT 20
-
-        ];
-
-    }
-
-
-    /*
-    =====================================================
-    CONVERT TO WRAPPER
-    =====================================================
-    */
-
-    for (
-        Outlet_Inventory_Line_Item__c inv
-        : inventoryList
-    ) {
-
-        ProductSearchWrapper row =
-            new ProductSearchWrapper();
-
-        row.inventoryId = inv.Id;
-
-        row.productId = inv.Product__c;
-
-        row.variantId = inv.Product_Varient__c;
-
-        row.productName =
-            inv.Product__r.Name;
-
-        row.colour =
-            inv.Product_Varient__r.Colour__c;
-
-        row.size =
-            inv.Product_Varient__r.Size__c;
-
-        row.mrp =
-            inv.Product__r.MRP__c;
-
-        row.quantityAvailable =
-            inv.Quantity__c;
-
-        products.add(row);
-
-    }
-
-
-    return products;
-
-}
 
     @AuraEnabled(cacheable=true)
     public static List<POC_Offer__c> getAvailableOffers(Decimal orderAmount) {
-
         Date todayDate = Date.today();
 
         return [
-
-            SELECT
-                Id,
-                Name,
-                DiscountType__c,
-                Discount__c,
-                DiscountValue__c,
-                MaximumDiscount__c,
-                Minimum_PurchaseAmount__c,
-                AutoApply__c
+            SELECT Id,
+                   Name,
+                   DiscountType__c,
+                   Discount__c,
+                   DiscountValue__c,
+                   MaximumDiscount__c,
+                   Minimum_PurchaseAmount__c,
+                   AutoApply__c
             FROM POC_Offer__c
-            WHERE Status__c='Active'
-            AND StartDate__c<=:todayDate
-            AND EndDate__c>=:todayDate
-            AND Minimum_PurchaseAmount__c<=:orderAmount
+            WHERE Status__c = 'Active'
+            AND StartDate__c <= :todayDate
+            AND EndDate__c >= :todayDate
+            AND Minimum_PurchaseAmount__c <= :orderAmount
             ORDER BY Minimum_PurchaseAmount__c DESC
-
         ];
-
     }
 
- /*
-=====================================================
-GET RECENT 20 ORDERS WITH CUSTOMER NAME SEARCH
-=====================================================
-*/
-@AuraEnabled(cacheable=false)
-public static List<sObject> getRecentOrders(Id outletId, String customerSearchText) {
-    if (outletId == null) {
-        return new List<sObject>();
-    }
-
-    try {
-        String baseSelect = 'SELECT Id, Name, Customers__c, Customers__r.Name, Customers__r.FirstName, Customers__r.LastName, TaxableAmount__c, CreatedDate FROM Order_POC__c WHERE Outlet__c = \'' + String.escapeSingleQuotes(String.valueOf(outletId)) + '\'';
-
-        if (String.isNotBlank(customerSearchText)) {
-            String searchPattern = '%' + String.escapeSingleQuotes(customerSearchText.trim()) + '%';
-            baseSelect += ' AND (Customers__r.Name LIKE \'' + searchPattern + '\' OR Customers__r.FirstName LIKE \'' + searchPattern + '\' OR Customers__r.LastName LIKE \'' + searchPattern + '\')';
+    @AuraEnabled(cacheable=false)
+    public static List<sObject> getRecentOrders(
+        Id outletId,
+        String customerSearchText
+    ) {
+        if (outletId == null) {
+            return new List<sObject>();
         }
 
-        baseSelect += ' ORDER BY CreatedDate DESC LIMIT 20';
+        try {
+            String baseSelect =
+                'SELECT Id, Name, Customers__c, Customers__r.Name, ' +
+                'Customers__r.FirstName, Customers__r.LastName, ' +
+                'TaxableAmount__c, CreatedDate ' +
+                'FROM Order_POC__c ' +
+                'WHERE Outlet__c = \'' +
+                String.escapeSingleQuotes(String.valueOf(outletId)) +
+                '\'';
 
-        return Database.query(baseSelect);
-    } catch (Exception e) {
-        System.debug('Error in getRecentOrders: ' + e.getMessage());
-        throw new AuraHandledException('Error fetching orders: ' + e.getMessage());
+            if (String.isNotBlank(customerSearchText)) {
+                String searchPattern =
+                    '%' +
+                    String.escapeSingleQuotes(customerSearchText.trim()) +
+                    '%';
+
+                baseSelect +=
+                    ' AND (Customers__r.Name LIKE \'' +
+                    searchPattern +
+                    '\' OR Customers__r.FirstName LIKE \'' +
+                    searchPattern +
+                    '\' OR Customers__r.LastName LIKE \'' +
+                    searchPattern +
+                    '\')';
+            }
+
+            baseSelect += ' ORDER BY CreatedDate DESC LIMIT 20';
+
+            return Database.query(baseSelect);
+        } catch (Exception e) {
+            System.debug('Error in getRecentOrders: ' + e.getMessage());
+            throw new AuraHandledException(
+                'Error fetching orders: ' + e.getMessage()
+            );
+        }
     }
-}
+
+    @AuraEnabled(cacheable=true)
+    public static List<Order_POC__c> getCustomerOrders(Id customerId) {
+        if (customerId == null) {
+            return new List<Order_POC__c>();
+        }
+
+        try {
+            return [
+                SELECT Id,
+                       Name,
+                       Customers__c,
+                       Customers__r.Name,
+                       Outlet__c,
+                       Order_Date__c,
+                       Status__c,
+                       TotalMRP__c,
+                       NetAmount__c,
+                       CreatedDate
+                FROM Order_POC__c
+                WHERE Customers__c = :customerId
+                ORDER BY CreatedDate DESC
+                LIMIT 50
+            ];
+        } catch (Exception e) {
+            throw new AuraHandledException(
+                'Error fetching customer orders: ' + e.getMessage()
+            );
+        }
+    }
+
+    @AuraEnabled(cacheable=true)
+    public static List<DefectProductWrapper> getOrderProducts(Id orderId) {
+        List<DefectProductWrapper> products =
+            new List<DefectProductWrapper>();
+
+        if (orderId == null) {
+            return products;
+        }
+
+        try {
+            List<Order_Line_Item__c> lineItems = [
+                SELECT Id,
+                       Product__c,
+                       Product__r.Name,
+                       Quantity__c
+                FROM Order_Line_Item__c
+                WHERE Order__c = :orderId
+                AND Product__c != null
+                ORDER BY CreatedDate
+            ];
+
+            for (Order_Line_Item__c line : lineItems) {
+                DefectProductWrapper product =
+                    new DefectProductWrapper();
+
+                product.Id = line.Product__c;
+                product.ProductName = line.Product__r.Name;
+                product.Quantity = line.Quantity__c;
+
+                products.add(product);
+            }
+
+            return products;
+        } catch (Exception e) {
+            throw new AuraHandledException(
+                'Error fetching order products: ' + e.getMessage()
+            );
+        }
+    }
+
+    @AuraEnabled
+    public static Id createDefectCase(
+        Id customerId,
+        Id orderId,
+        Id productId,
+        String defectType,
+        Decimal quantity,
+        Id outletId
+    ) {
+        try {
+            if (customerId == null) {
+                throw new AuraHandledException('Customer is required.');
+            }
+
+            if (orderId == null) {
+                throw new AuraHandledException('Order is required.');
+            }
+
+            if (productId == null) {
+                throw new AuraHandledException('Product is required.');
+            }
+
+            if (outletId == null) {
+                throw new AuraHandledException('Outlet is required.');
+            }
+
+            if (String.isBlank(defectType)) {
+                throw new AuraHandledException('Defect Type is required.');
+            }
+
+            if (quantity == null || quantity <= 0) {
+                throw new AuraHandledException(
+                    'Quantity must be greater than 0.'
+                );
+            }
+
+            Defect_Case__c defectCase = new Defect_Case__c();
+
+            defectCase.Customer__c = customerId;
+            defectCase.Order__c = orderId;
+            defectCase.Outlet__c = outletId;
+            defectCase.Product__c = productId;
+            defectCase.Defect_Type__c = defectType;
+            defectCase.Quantity__c = quantity;
+            defectCase.Reported_Date__c = Date.today();
+
+            insert defectCase;
+
+            return defectCase.Id;
+        } catch (AuraHandledException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new AuraHandledException(
+                'Error creating defect case: ' + e.getMessage()
+            );
+        }
+    }
 }

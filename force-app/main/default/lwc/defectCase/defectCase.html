@@ -1,0 +1,509 @@
+<template>
+
+    <!-- ===================================================== -->
+    <!-- DEFECT CASE MODAL -->
+    <!-- ===================================================== -->
+
+    <template if:true={isOpen}>
+
+        <section
+            role="dialog"
+            tabindex="-1"
+            aria-modal="true"
+            aria-labelledby="defect-case-heading"
+            class="slds-modal slds-fade-in-open"
+        >
+
+            <div class="slds-modal__container">
+
+                <!-- ================================================= -->
+                <!-- HEADER -->
+                <!-- ================================================= -->
+
+                <header class="slds-modal__header">
+
+                    <button
+                        class="slds-button slds-button_icon slds-modal__close"
+                        title="Close"
+                        onclick={handleCancel}
+                    >
+
+                        <lightning-icon
+                            icon-name="utility:close"
+                            alternative-text="Close"
+                            size="small">
+                        </lightning-icon>
+
+                        <span class="slds-assistive-text">
+                            Close
+                        </span>
+
+                    </button>
+
+
+                    <h2
+                        id="defect-case-heading"
+                        class="slds-text-heading_medium"
+                    >
+                        Raise Defect Case
+                    </h2>
+
+                </header>
+
+
+                <!-- ================================================= -->
+                <!-- BODY -->
+                <!-- ================================================= -->
+
+                <div class="slds-modal__content slds-p-around_medium">
+
+
+                    <!-- ============================================= -->
+                    <!-- CUSTOMER -->
+                    <!-- ============================================= -->
+
+                    <div class="slds-form-element">
+
+                        <label class="slds-form-element__label">
+
+                            <abbr
+                                class="slds-required"
+                                title="required"
+                            >
+                                *
+                            </abbr>
+
+                            Customer
+
+                        </label>
+
+
+                        <!-- CUSTOMER SEARCH -->
+
+                        <template if:false={selectedCustomer}>
+
+                            <lightning-input
+                                type="search"
+                                variant="label-hidden"
+                                placeholder="Search Customer..."
+                                value={customerSearchText}
+                                onchange={handleCustomerSearch}
+                                oninput={handleCustomerSearch}
+                            >
+                            </lightning-input>
+
+                        </template>
+
+
+                        <!-- CUSTOMER SEARCH RESULTS -->
+
+                        <template if:true={showCustomerResults}>
+
+                            <div class="search-results">
+
+                                <template
+                                    for:each={customers}
+                                    for:item="customer"
+                                >
+
+                                    <div
+                                        key={customer.Id}
+                                        class="search-result"
+                                        data-id={customer.Id}
+                                        onclick={selectCustomer}
+                                    >
+
+                                        <div class="customer-name">
+
+                                            <strong>
+                                                {customer.Name}
+                                            </strong>
+
+                                        </div>
+
+
+                                        <template if:true={customer.Phone}>
+
+                                            <div class="customer-detail">
+
+                                                Phone:
+                                                {customer.Phone}
+
+                                            </div>
+
+                                        </template>
+
+
+                                        <template if:true={customer.Email}>
+
+                                            <div class="customer-detail">
+
+                                                Email:
+                                                {customer.Email}
+
+                                            </div>
+
+                                        </template>
+
+                                    </div>
+
+                                </template>
+
+                            </div>
+
+                        </template>
+
+
+                        <!-- SELECTED CUSTOMER -->
+
+                        <template if:true={selectedCustomer}>
+
+                            <div class="selected-record">
+
+                                <div class="selected-record-info">
+
+                                    <strong>
+                                        Customer
+                                    </strong>
+
+                                    <div>
+                                        {selectedCustomer.Name}
+                                    </div>
+
+                                    <template
+                                        if:true={selectedCustomer.Phone}
+                                    >
+
+                                        <div class="slds-text-color_weak">
+
+                                            {selectedCustomer.Phone}
+
+                                        </div>
+
+                                    </template>
+
+                                </div>
+
+
+                                <lightning-button
+                                    label="Change"
+                                    variant="neutral"
+                                    onclick={clearCustomer}
+                                >
+                                </lightning-button>
+
+                            </div>
+
+                        </template>
+
+                    </div>
+
+
+                    <!-- ============================================= -->
+                    <!-- ORDER -->
+                    <!-- ============================================= -->
+
+                    <template if:true={selectedCustomer}>
+
+                        <div class="slds-form-element slds-m-top_medium">
+
+                            <lightning-combobox
+                                name="order"
+                                label="Order"
+                                value={selectedOrderId}
+                                placeholder="Select Order"
+                                options={orderOptions}
+                                onchange={handleOrderChange}
+                                disabled={isLoadingOrders}
+                                required
+                            >
+                            </lightning-combobox>
+
+
+                            <template if:true={isLoadingOrders}>
+
+                                <div class="slds-m-top_x-small">
+
+                                    <lightning-spinner
+                                        alternative-text="Loading orders"
+                                        size="small"
+                                    >
+                                    </lightning-spinner>
+
+                                </div>
+
+                            </template>
+
+                        </div>
+
+                    </template>
+
+
+                    <!-- ============================================= -->
+                    <!-- PRODUCT -->
+                    <!-- ============================================= -->
+
+                    <template if:true={selectedOrderId}>
+
+                        <div class="slds-form-element slds-m-top_medium">
+
+                            <lightning-combobox
+                                name="product"
+                                label="Product"
+                                value={selectedProductId}
+                                placeholder="Select Product"
+                                options={productOptions}
+                                onchange={handleProductChange}
+                                disabled={isLoadingProducts}
+                                required
+                            >
+                            </lightning-combobox>
+
+
+                            <template if:true={isLoadingProducts}>
+
+                                <div class="slds-m-top_x-small">
+
+                                    <lightning-spinner
+                                        alternative-text="Loading products"
+                                        size="small"
+                                    >
+                                    </lightning-spinner>
+
+                                </div>
+
+                            </template>
+
+                        </div>
+
+                    </template>
+
+
+                    <!-- ============================================= -->
+                    <!-- DEFECT TYPE -->
+                    <!-- ============================================= -->
+
+                    <template if:true={selectedProductId}>
+
+                        <div class="slds-m-top_medium">
+
+                            <lightning-combobox
+                                name="defectType"
+                                label="Defect Type"
+                                value={defectType}
+                                placeholder="Select Defect Type"
+                                options={defectTypeOptions}
+                                onchange={handleDefectTypeChange}
+                                required
+                            >
+                            </lightning-combobox>
+
+                        </div>
+
+
+                        <!-- ========================================= -->
+                        <!-- QUANTITY -->
+                        <!-- ========================================= -->
+
+                        <div class="slds-m-top_medium">
+
+                            <lightning-input
+                                type="number"
+                                name="quantity"
+                                label="Quantity"
+                                value={quantity}
+                                min="1"
+                                step="1"
+                                onchange={handleQuantityChange}
+                                required
+                            >
+                            </lightning-input>
+
+                        </div>
+
+
+                        <!-- ========================================= -->
+                        <!-- REPORTED DATE -->
+                        <!-- ========================================= -->
+
+                        <div class="slds-m-top_medium">
+
+                            <lightning-input
+                                type="date"
+                                name="reportedDate"
+                                label="Reported Date"
+                                value={reportedDate}
+                                disabled
+                            >
+                            </lightning-input>
+
+                        </div>
+
+                    </template>
+
+
+                    <!-- ============================================= -->
+                    <!-- SELECTED SUMMARY -->
+                    <!-- ============================================= -->
+
+                    <template if:true={selectedProductId}>
+
+                        <div class="summary-box slds-m-top_large">
+
+                            <h3 class="summary-title">
+
+                                Defect Case Details
+
+                            </h3>
+
+
+                            <!-- CUSTOMER -->
+
+                            <div class="summary-row">
+
+                                <span class="summary-label">
+                                    Customer
+                                </span>
+
+                                <span class="summary-value">
+
+                                    {selectedCustomer.Name}
+
+                                </span>
+
+                            </div>
+
+
+                            <!-- ORDER -->
+
+                            <div class="summary-row">
+
+                                <span class="summary-label">
+                                    Order
+                                </span>
+
+                                <span class="summary-value">
+
+                                    {selectedOrderName}
+
+                                </span>
+
+                            </div>
+
+
+                            <!-- PRODUCT -->
+
+                            <div class="summary-row">
+
+                                <span class="summary-label">
+                                    Product
+                                </span>
+
+                                <span class="summary-value">
+
+                                    {selectedProductName}
+
+                                </span>
+
+                            </div>
+
+
+                            <!-- DEFECT TYPE -->
+
+                            <div class="summary-row">
+
+                                <span class="summary-label">
+                                    Defect Type
+                                </span>
+
+                                <span class="summary-value">
+
+                                    {defectType}
+
+                                </span>
+
+                            </div>
+
+
+                            <!-- QUANTITY -->
+
+                            <div class="summary-row">
+
+                                <span class="summary-label">
+                                    Quantity
+                                </span>
+
+                                <span class="summary-value">
+
+                                    {quantity}
+
+                                </span>
+
+                            </div>
+
+
+                            <!-- REPORTED DATE -->
+
+                            <div class="summary-row">
+
+                                <span class="summary-label">
+                                    Reported Date
+                                </span>
+
+                                <span class="summary-value">
+
+                                    {reportedDate}
+
+                                </span>
+
+                            </div>
+
+                        </div>
+
+                    </template>
+
+                </div>
+
+
+                <!-- ================================================= -->
+                <!-- FOOTER -->
+                <!-- ================================================= -->
+
+                <footer class="slds-modal__footer">
+
+                    <lightning-button
+                        label="Cancel"
+                        variant="neutral"
+                        onclick={handleCancel}
+                    >
+                    </lightning-button>
+
+
+                    <lightning-button
+                        class="slds-m-left_small"
+                        label="Create Case"
+                        variant="brand"
+                        onclick={handleCreateCase}
+                        disabled={isSaving}
+                    >
+                    </lightning-button>
+
+                </footer>
+
+            </div>
+
+        </section>
+
+
+        <!-- ================================================= -->
+        <!-- BACKDROP -->
+        <!-- ================================================= -->
+
+        <div
+            class="slds-backdrop slds-backdrop_open"
+        >
+        </div>
+
+    </template>
+
+</template>

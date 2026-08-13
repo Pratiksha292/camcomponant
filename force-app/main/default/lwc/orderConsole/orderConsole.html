@@ -22,12 +22,22 @@
                         </div>
                     </template>
                     <span class="pos-date-chip slds-m-right_medium">{today}</span>
+
+                    <!-- RAISE DEFECT CASE -->
+                    <lightning-button
+                        label="Raise Defect Case"
+                        icon-name="utility:warning"
+                        variant="destructive-text"
+                        onclick={handleRaiseDefectCase}>
+                    </lightning-button>
+
                     <lightning-button
                         label="Recent Orders"
                         variant="neutral"
                         icon-name="utility:history"
                         onclick={handleOpenRecentOrders}>
                     </lightning-button>
+                    
                 </div>
             </div>
         </div>
@@ -412,4 +422,14 @@
         </section>
         <div class="slds-backdrop slds-backdrop_open"></div>
     </template>
+
+
+    <!-- =========================================================
+     DEFECT CASE CHILD COMPONENT
+     ========================================================= -->
+
+    <c-defect-case
+        outlet-id={selectedOutletId}
+        oncasecreated={handleDefectCaseCreated}>
+    </c-defect-case>
 </template>
