@@ -1,4 +1,4 @@
-public without sharing class RecordSharingService {
+public with sharing class RecordSharingService {
 
     /**
      * Share Outlet Inventory records with Partner Users based on their Outlet Account

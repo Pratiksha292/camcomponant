@@ -375,59 +375,56 @@ public without sharing class OrderCreationController {
 
     }
 
-    /*
-    =====================================================
-    GET RECENT 20 ORDERS WITH CUSTOMER NAME SEARCH
-    =====================================================
-    */
-    @AuraEnabled(cacheable=false)
-    public static List<Order_POC__c> getRecentOrders(Id outletId, String customerSearchText) {
-        if (outletId == null) {
-            return new List<Order_POC__c>();
-        }
-
-        try {
-            if (String.isNotBlank(customerSearchText)) {
-                String searchPattern = '%' + customerSearchText.trim() + '%';
-
-                return [
-                    SELECT Id,
-                           Name,
-                           Customers__c,
-                           Customers__r.Name,
-                           Customers__r.FirstName,
-                           Customers__r.LastName,
-                           TaxableAmount__c,
-                           CreatedDate
-                    FROM Order_POC__c
-                    WHERE Outlet__c = :outletId
-                    AND (
-                        Customers__r.Name LIKE :searchPattern
-                        OR Customers__r.FirstName LIKE :searchPattern
-                        OR Customers__r.LastName LIKE :searchPattern
-                    )
-                    ORDER BY CreatedDate DESC
-                    LIMIT 20
-                ];
-            } else {
-                return [
-                    SELECT Id,
-                           Name,
-                           Customers__c,
-                           Customers__r.Name,
-                           Customers__r.FirstName,
-                           Customers__r.LastName,
-                           TaxableAmount__c,
-                           CreatedDate
-                    FROM Order_POC__c
-                    WHERE Outlet__c = :outletId
-                    ORDER BY CreatedDate DESC
-                    LIMIT 20
-                ];
-            }
-        } catch (Exception e) {
-            System.debug('Error in getRecentOrders: ' + e.getMessage());
-            throw new AuraHandledException('Error fetching orders: ' + e.getMessage());
-        }
+/*GET RECENT 20 ORDERS WITH CUSTOMER NAME SEARCH
+=====================================================
+*/
+@AuraEnabled(cacheable=true)
+public static List<Order_POC__c> getRecentOrders(Id outletId, String customerSearchText) {
+    if (outletId == null) {
+        return new List<Order_POC__c>();
     }
+
+    try {
+        if (String.isNotBlank(customerSearchText)) {
+            String searchPattern = '%' + customerSearchText.trim() + '%';
+
+            return [
+                SELECT Id,
+                       Name,
+                       Customers__c,
+                       Customers__r.Name,
+                       Customers__r.FirstName,
+                       Customers__r.LastName,
+                       TaxableAmount__c,
+                       CreatedDate
+                FROM Order_POC__c
+                WHERE Outlet__c = :outletId
+                AND (
+                    Customers__r.Name LIKE :searchPattern
+                    OR Customers__r.FirstName LIKE :searchPattern
+                    OR Customers__r.LastName LIKE :searchPattern
+                )
+                ORDER BY CreatedDate DESC
+                LIMIT 20
+            ];
+        } else {
+            return [
+                SELECT Id,
+                       Name,
+                       Customers__c,
+                       Customers__r.Name,
+                       Customers__r.FirstName,
+                       Customers__r.LastName,
+                       TaxableAmount__c,
+                       CreatedDate
+                FROM Order_POC__c
+                WHERE Outlet__c = :outletId
+                ORDER BY CreatedDate DESC
+                LIMIT 20
+            ];
+        }
+    } catch (Exception e) {
+        throw new AuraHandledException('Error fetching orders: ' + e.getMessage());
+    }
+}
 }

@@ -1,4 +1,4 @@
-public without sharing class InvoicePdfController {
+public with sharing class InvoicePdfController {
 
     // Bound by the Visualforce page
     public POC_Invoice__c invoice                 { get; private set; }

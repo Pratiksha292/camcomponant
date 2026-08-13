@@ -1,4 +1,4 @@
-public without sharing class OrderConsoleController {
+public with sharing class OrderConsoleController {
 
     /*
     =====================================================

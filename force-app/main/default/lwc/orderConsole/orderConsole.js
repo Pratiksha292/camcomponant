@@ -1,8 +1,8 @@
 import { LightningElement, track } from 'lwc';
 import { NavigationMixin } from 'lightning/navigation';
-import searchOutlet from '@salesforce/apex/OrderConsoleController.searchOutlet';
+import searchOutlet from '@salesforce/apex/OrderCreationController.searchOutlet';
 import createOrderApex from '@salesforce/apex/OrderCreationController.createOrder';
-import getRecentOrders from '@salesforce/apex/OrderConsoleController.getRecentOrders';
+import getRecentOrders from '@salesforce/apex/OrderCreationController.getRecentOrders';
 import findProductByBarcode from '@salesforce/apex/ScanBarcodeController.findProductByBarcode';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
@@ -624,81 +624,34 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
 
             const productsPayload =
                 this.selectedProducts.map(product => ({
-                    inventoryId:
-                        product.inventoryId,
-
-                    productId:
-                        product.productId,
-
-                    variantId:
-                        product.variantId,
-
-                    qty:
-                        Number(product.qty),
-
-                    price:
-                        Number(product.price),
-
-                    total:
-                        Number(product.total),
-
-                    size:
-                        product.size
-                            ? String(product.size)
-                            : '',
-
-                    colour:
-                        product.colour
-                            ? String(product.colour)
-                            : '',
-
-                    barcode:
-                        product.barcode
-                            ? String(product.barcode)
-                            : ''
+                    inventoryId: product.inventoryId,
+                    productId: product.productId,
+                    variantId: product.variantId,
+                    qty: Number(product.qty),
+                    price: Number(product.price),
+                    total: Number(product.total),
+                    size: product.size ? String(product.size) : '',
+                    colour: product.colour ? String(product.colour) : '',
+                    barcode: product.barcode ? String(product.barcode) : ''
                 }));
 
             const requestPayload = {
-                customerId:
-                    this.selectedCustomerId,
-
-                outletId:
-                    this.selectedOutletId,
-
-                offerId:
-                    this.selectedOfferId
-                        ? this.selectedOfferId
-                        : null,
-
-                subTotal:
-                    Number(this.subTotal),
-
-                gst:
-                    Number(this.gst),
-
-                taxableAmount:
-                    Number(this.subTotal),
-
-                offerDiscount:
-                    Number(this.offerDiscount),
-
-                manualDiscount:
-                    Number(this.manualDiscount),
-
-                totalDiscount:
-                    Number(this.totalDiscount),
-
-                netAmount:
-                    Number(this.grandTotal),
-
-                products:
-                    productsPayload
+                customerId: this.selectedCustomerId,
+                outletId: this.selectedOutletId,
+                offerId: this.selectedOfferId ? this.selectedOfferId : null,
+                subTotal: Number(this.subTotal),
+                gst: Number(this.gst),
+                taxableAmount: Number(this.subTotal),
+                offerDiscount: Number(this.offerDiscount),
+                manualDiscount: Number(this.manualDiscount),
+                totalDiscount: Number(this.totalDiscount),
+                netAmount: Number(this.grandTotal),
+                products: productsPayload
             };
 
             const orderId =
                 await createOrderApex({
-                    jsonPayload:
-                        JSON.stringify(requestPayload)
+                    jsonPayload: JSON.stringify(requestPayload)
                 });
 
             this.createdOrderId = orderId;
@@ -710,7 +663,6 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
             );
 
             this.selectedProducts = [];
-
             this.selectedOfferId = null;
             this.selectedOfferName = '';
             this.selectedOfferType = '';
@@ -719,14 +671,10 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
             this.manualDiscount = 0;
 
             this.calculateTotals();
-
             this.refreshTodaysOrdersRail();
 
         } catch (error) {
-            console.error(
-                'Create Order Error:',
-                error
-            );
+            console.error('Create Order Error:', error);
 
             this.showToast(
                 'Error Creating Order',
@@ -751,19 +699,14 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
         this[NavigationMixin.GenerateUrl]({
             type: 'standard__webPage',
             attributes: {
-                url:
-                    '/apex/InvoicePdf?orderId=' +
-                    this.createdOrderId
+                url: '/apex/InvoicePdf?orderId=' + this.createdOrderId
             }
         })
             .then(url => {
                 window.open(url, '_blank');
             })
             .catch(error => {
-                console.error(
-                    'Invoice PDF Error:',
-                    error
-                );
+                console.error('Invoice PDF Error:', error);
 
                 this.showToast(
                     'Error',
@@ -790,85 +733,49 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
     } 
 
     handleReturnExchange(event) {
-    console.log('========== RETURN / EXCHANGE CLICKED ==========');
+        console.log('========== RETURN / EXCHANGE CLICKED ==========');
 
-    const orderId = event.currentTarget.dataset.id;
+        const orderId = event.currentTarget.dataset.id;
 
-    if (!orderId) {
-        this.showToast(
-            'Error',
-            'Order Id was not found.',
-            'error'
+        if (!orderId) {
+            this.showToast(
+                'Error',
+                'Order Id was not found.',
+                'error'
+            );
+            return;
+        }
+
+        const selectedOrder = this.recentOrders.find(
+            order => order.Id === orderId
         );
-        return;
+
+        if (!selectedOrder) {
+            this.showToast(
+                'Error',
+                'Selected order could not be found.',
+                'error'
+            );
+            return;
+        }
+
+        console.log('Selected Order:', JSON.stringify(selectedOrder));
+
+        this.selectedReturnOrderId = selectedOrder.Id;
+        this.selectedReturnCustomerId = selectedOrder.CustomerId || this.selectedCustomerId;
+        this.selectedReturnOutletId = this.selectedOutletId;
+        this.selectedReturnOrderTotal = Number(selectedOrder.TotalAmount) || 0;
+
+        this.showReturnExchange = true;
     }
-
-    const selectedOrder = this.recentOrders.find(
-        order => order.Id === orderId
-    );
-
-    if (!selectedOrder) {
-        this.showToast(
-            'Error',
-            'Selected order could not be found.',
-            'error'
-        );
-        return;
-    }
-
-    console.log(
-        'Selected Order:',
-        JSON.stringify(selectedOrder)
-    );
-
-    this.selectedReturnOrderId = selectedOrder.Id;
-
-    this.selectedReturnCustomerId =
-        selectedOrder.CustomerId ||
-        this.selectedCustomerId;
-
-    this.selectedReturnOutletId =
-        this.selectedOutletId;
-
-    this.selectedReturnOrderTotal =
-        Number(selectedOrder.TotalAmount) || 0;
-
-    console.log(
-        'Return Order Id:',
-        this.selectedReturnOrderId
-    );
-
-    console.log(
-        'Return Customer Id:',
-        this.selectedReturnCustomerId
-    );
-
-    console.log(
-        'Return Outlet Id:',
-        this.selectedReturnOutletId
-    );
-
-    console.log(
-        'Original Order Grand Total:',
-        this.selectedReturnOrderTotal
-    );
-
-    this.showReturnExchange = true;
-}
 
     handleCloseReturnExchange() {
         this.showReturnExchange = false;
     }
 
     handleReturnProcessed(event) {
-        console.log(
-            'Return processed:',
-            event.detail.returnTransactionId
-        );
-
+        console.log('Return processed:', event.detail.returnTransactionId);
         this.showReturnExchange = false;
-
-        // Refresh recent orders list
         this.fetchRecentOrders();
     }
 
@@ -876,73 +783,54 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
         this.isLoadingRecentOrders = true;
 
         try {
-            const result =
-                await getRecentOrders({
-                    outletId:
-                        this.selectedOutletId,
+            const result = await getRecentOrders({
+                outletId: this.selectedOutletId,
+                customerSearchText: this.recentOrderCustomerSearchKey || ''
+            });
 
-                    customerSearchText:
-                        this.recentOrderCustomerSearchKey
-                });
+            this.recentOrders = (result || []).map(order => {
+                let name = 'N/A';
+                let customerId = null;
 
-            this.recentOrders =
-                (result || []).map(order => {
-                    let name = 'N/A';
-                    let customerId = null;
-
-                    if (order.Customers__r) {
-                        customerId = order.Customers__r.Id || order.Customers__c;
-                        if (order.Customers__r.Name) {
-                            name =
-                                order.Customers__r.Name;
-                        } else if (
-                            order.Customers__r.FirstName ||
-                            order.Customers__r.LastName
-                        ) {
-                            name = (
-                                (
-                                    order.Customers__r.FirstName ||
-                                    ''
-                                ) +
-                                ' ' +
-                                (
-                                    order.Customers__r.LastName ||
-                                    ''
-                                )
-                            ).trim();
-                        }
-                    } else if (order.Customers__c) {
-                        customerId = order.Customers__c;
+                if (order.Customers__r) {
+                    customerId = order.Customers__r.Id || order.Customers__c;
+                    if (order.Customers__r.Name) {
+                        name = order.Customers__r.Name;
+                    } else if (
+                        order.Customers__r.FirstName ||
+                        order.Customers__r.LastName
+                    ) {
+                        name = (
+                            (order.Customers__r.FirstName || '') +
+                            ' ' +
+                            (order.Customers__r.LastName || '')
+                        ).trim();
                     }
+                } else if (order.Customers__c) {
+                    customerId = order.Customers__c;
+                }
 
-                    let amount = 0;
+                let amount = 0;
+                if (order.TotalAmount__c != null) {
+                    amount = Number(order.TotalAmount__c);
+                } else if (order.TaxableAmount__c != null) {
+                    amount = Number(order.TaxableAmount__c);
+                }
 
-                    if (order.TotalAmount__c != null) {
-                        amount = Number(order.TotalAmount__c);
-                    } else if (order.TaxableAmount__c != null) {
-                        amount = Number(order.TaxableAmount__c);
-                    }
-
-                    return {
-                        Id: order.Id,
-                        Name: order.Name,
-                        CustomerId: customerId,
-                        CustomerName: name,
-                        TotalAmount: amount,
-                        CreatedDate:
-                            order.CreatedDate
-                                ? new Date(
-                                    order.CreatedDate
-                                ).toLocaleDateString()
-                                : ''
-                    };
-                });
+                return {
+                    Id: order.Id,
+                    Name: order.Name,
+                    CustomerId: customerId,
+                    CustomerName: name,
+                    TotalAmount: amount,
+                    CreatedDate: order.CreatedDate
+                        ? new Date(order.CreatedDate).toLocaleDateString()
+                        : ''
+                };
+            });
 
         } catch (error) {
-            console.error(
-                'Recent Orders Error:',
-                error
-            );
+            console.error('Recent Orders Error:', error);
 
             this.showToast(
                 'Error',
@@ -957,9 +845,7 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
     }
 
     handleRecentOrderCustomerSearch(event) {
-        this.recentOrderCustomerSearchKey =
-            event.target.value;
-
+        this.recentOrderCustomerSearchKey = event.target.value;
         this.fetchRecentOrders();
     }
 
@@ -980,10 +866,7 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
 
         for (const selector of selectors) {
             try {
-                todaysOrdersComponent =
-                    this.template.querySelector(
-                        selector
-                    );
+                todaysOrdersComponent = this.template.querySelector(selector);
             } catch {
                 continue;
             }
@@ -997,17 +880,10 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
             return;
         }
 
-        if (
-            typeof todaysOrdersComponent.refresh ===
-            'function'
-        ) {
+        if (typeof todaysOrdersComponent.refresh === 'function') {
             todaysOrdersComponent.refresh();
-        } else if (
-            typeof todaysOrdersComponent.fetchRecentOrders ===
-            'function'
-        ) {
+        } else if (typeof todaysOrdersComponent.fetchRecentOrders === 'function') {
             todaysOrdersComponent.fetchRecentOrders();
         }
     }
-    
 }

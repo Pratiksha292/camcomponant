@@ -1,4 +1,4 @@
-public with sharing class ScanBarcodeController {
+public with sharing class scanBarcodeController {
 
     /*
     =====================================================

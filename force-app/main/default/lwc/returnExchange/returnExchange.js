@@ -69,84 +69,39 @@ export default class ReturnExchange extends LightningElement {
     // =========================================================
 
     loadOrderLines() {
+    if (!this.orderId) {
+        console.error('ReturnExchange: Order Id is missing');
+        return;
+    }
 
-        if (!this.orderId) {
+    this.isLoading = true;
 
-            console.error(
-                'ReturnExchange: Order Id is missing'
-            );
-
-            return;
-        }
-
-        this.isLoading = true;
-
-        getOrderLines({
-            orderId: this.orderId
-        })
-
-        .then(result => {
-
-            this.returnOrderLines =
-                (result || []).map(line => {
-
-                    const lineId =
-                        String(
-                            line.id ||
-                            line.Id
-                        );
-
-                    return {
-
-                        ...line,
-
-                        id: lineId,
-
-                        returnQuantity: 0,
-
-                        reason: '',
-
-                        isSelected: false,
-
-                        exchangeButtonVariant:
-                            'brand-outline'
-
-                    };
-
-                });
-
-
-            console.log(
-                'Return Order Lines Loaded:',
-                JSON.stringify(
-                    this.returnOrderLines
-                )
-            );
-
-        })
-
-        .catch(error => {
-
-            console.error(
-                'Error loading order lines:',
-                error
-            );
-
-            this.showToast(
-                'Error',
-                this.getErrorMessage(error),
-                'error'
-            );
-
-        })
-
-        .finally(() => {
-
-            this.isLoading = false;
-
+    getOrderLines({
+        orderId: String(this.orderId)
+    })
+    .then(result => {
+        this.returnOrderLines = (result || []).map(line => {
+            const lineId = String(line.id || line.Id);
+            return {
+                ...line,
+                id: lineId,
+                returnQuantity: 0,
+                reason: '',
+                isSelected: false,
+                exchangeButtonVariant: 'brand-outline'
+            };
         });
 
-    }
+        console.log('Return Order Lines Loaded:', JSON.stringify(this.returnOrderLines));
+    })
+    .catch(error => {
+        console.error('Error loading order lines:', error);
+        this.showToast('Error', this.getErrorMessage(error), 'error');
+    })
+    .finally(() => {
+        this.isLoading = false;
+    });
+}
 
 
     // =========================================================
