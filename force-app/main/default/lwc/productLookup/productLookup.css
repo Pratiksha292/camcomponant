@@ -1,0 +1,285 @@
+/* =====================================================
+   SEARCH
+===================================================== */
+
+.searchContainer {
+    margin-bottom: 1rem;
+}
+
+
+/* =====================================================
+   PRODUCT GRID
+===================================================== */
+
+.productGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    width: 100%;
+    margin-top: 1rem;
+}
+
+
+/* =====================================================
+   PRODUCT CARD
+===================================================== */
+
+.productGroup {
+    background: #ffffff;
+    border: 1px solid #d8dde6;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+
+/* =====================================================
+   PRODUCT HEADER
+===================================================== */
+
+.productTitleRow {
+    display: flex;
+    align-items: center;
+    padding: 1rem;
+    min-height: 95px;
+    cursor: pointer;
+    background: #ffffff;
+}
+
+.productTitleRow:hover {
+    background: #f7f9fc;
+}
+
+.productIcon {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #eef4ff;
+    border-radius: 10px;
+    margin-right: 12px;
+}
+
+.productTitleInfo {
+    flex: 1;
+    min-width: 0;
+}
+
+.productType {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #706e6b;
+    margin-bottom: 3px;
+}
+
+.productName {
+    font-size: 16px;
+    font-weight: 700;
+    color: #181818;
+}
+
+.productMeta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 5px;
+}
+
+.productVariantCount {
+    font-size: 12px;
+    color: #706e6b;
+}
+
+.productPrice {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1589ee;
+}
+
+.productCartBadge {
+    background: #eaf5ea;
+    color: #2e844a;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 7px;
+    border-radius: 20px;
+}
+
+.productChevron {
+    margin-left: 8px;
+}
+
+
+/* =====================================================
+   VARIANTS AREA (card grid)
+===================================================== */
+
+.variantList {
+    background: #f4f6fa;
+    border-top: 1px solid #e5e7eb;
+    padding: 12px;
+}
+
+.variantSectionTitle {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #706e6b;
+    margin-bottom: 10px;
+}
+
+.variantGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+
+/* =====================================================
+   VARIANT CARD
+===================================================== */
+
+.variantCard {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+
+    background: #ffffff;
+    border: 1px solid #d8dde6;
+    border-radius: 12px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+
+    padding: 12px;
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.variantCard:hover {
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    transform: translateY(-1px);
+}
+
+.variantCardTop {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    margin-bottom: 10px;
+}
+
+.variantIcon {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #eef4ff;
+    border-radius: 8px;
+    margin-right: 10px;
+}
+
+.variantInfo {
+    flex: 1;
+    min-width: 0;
+}
+
+.variantType {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #706e6b;
+}
+
+.variantLabel {
+    font-size: 14px;
+    font-weight: 700;
+    color: #181818;
+    margin-top: 2px;
+}
+
+.variantStock {
+    font-size: 11px;
+    color: #2e844a;
+    margin-top: 3px;
+}
+
+.variantCardAction {
+    width: 100%;
+}
+
+.variantCardAction lightning-button {
+    width: 100%;
+}
+
+
+/* =====================================================
+   QUANTITY
+===================================================== */
+
+.qtyBox {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+
+    background: #eef4ff;
+    border: 1px solid #cfe2ff;
+    border-radius: 20px;
+
+    padding: 4px 6px;
+    width: 100%;
+}
+
+.qtyBtn {
+    width: 25px;
+    height: 25px;
+    border: none;
+    border-radius: 50%;
+    background: #1589ee;
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.qtyNumber {
+    min-width: 20px;
+    text-align: center;
+    font-weight: 700;
+}
+
+
+/* =====================================================
+   EMPTY
+===================================================== */
+
+.emptyMessage {
+    text-align: center;
+    color: #706e6b;
+    padding: 1.5rem;
+    font-style: italic;
+}
+
+
+/* =====================================================
+   RESPONSIVE
+===================================================== */
+
+@media screen and (max-width: 1100px) {
+    .productGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media screen and (max-width: 600px) {
+    .productGrid {
+        grid-template-columns: 1fr;
+    }
+    .variantGrid {
+        grid-template-columns: 1fr;
+    }
+}
