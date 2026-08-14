@@ -8,6 +8,8 @@ import findProductByBarcode from '@salesforce/apex/ScanBarcodeController.findPro
 
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
+import basePath from '@salesforce/community/basePath';
+
 export default class OrderConsole extends NavigationMixin(LightningElement) {
 
     // =====================================================
@@ -60,6 +62,7 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
     @track selectedReturnOrderId = null;
     @track selectedReturnCustomerId = null;
     @track selectedReturnOutletId = null;
+    @track selectedReturnOrderTotal = 0;
 
 
     // =====================================================
@@ -84,14 +87,11 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
     @track selectedProducts = [];
 
 
-    // =====================================================
-    // OFFER
-    // =====================================================
-
+    /*
     selectedOfferId = null;
     selectedOfferName = '';
     selectedOfferType = '';
-    selectedOfferValue = '';
+    selectedOfferValue = '';*/
 
 
     // =====================================================
@@ -995,370 +995,230 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
             );
     }
 
+// =====================================================
+// CREATE ORDER
+// =====================================================
+async handleCreateOrder() {
+    if (!this.selectedCustomerId) {
+        this.showToast(
+            'Customer Missing',
+            'Please select a Customer before creating the order.',
+            'error'
+        );
+        return;
+    }
 
-    // =====================================================
-    // CREATE ORDER
-    // =====================================================
+    if (!this.selectedOutletId) {
+        this.showToast(
+            'Outlet Missing',
+            'Please select an Outlet before creating the order.',
+            'error'
+        );
+        return;
+    }
 
-    async handleCreateOrder() {
+    if (!this.selectedProducts || this.selectedProducts.length === 0) {
+        this.showToast(
+            'Products Missing',
+            'Please select at least one product.',
+            'error'
+        );
+        return;
+    }
 
-        if (!this.selectedCustomerId) {
+    for (let i = 0; i < this.selectedProducts.length; i++) {
+        const product = this.selectedProducts[i];
 
+        if (!product.inventoryId) {
             this.showToast(
-                'Customer Missing',
-                'Please select a Customer before creating the order.',
+                'Invalid Cart Product',
+                `Product #${i + 1} is missing Inventory ID.`,
                 'error'
             );
-
             return;
         }
 
-
-        if (!this.selectedOutletId) {
-
+        if (!product.productId) {
             this.showToast(
-                'Outlet Missing',
-                'Please select an Outlet before creating the order.',
+                'Invalid Cart Product',
+                `Product #${i + 1} is missing Product ID.`,
                 'error'
             );
-
             return;
         }
 
-
-        if (
-            !this.selectedProducts ||
-            this.selectedProducts.length === 0
-        ) {
-
+        if (!product.variantId) {
             this.showToast(
-                'Products Missing',
-                'Please select at least one product.',
+                'Invalid Cart Product',
+                `Product #${i + 1} is missing Variant ID.`,
                 'error'
             );
-
             return;
         }
 
-
-        for (
-            let i = 0;
-            i < this.selectedProducts.length;
-            i++
-        ) {
-
-            const product =
-                this.selectedProducts[i];
-
-
-            if (!product.inventoryId) {
-
-                this.showToast(
-                    'Invalid Cart Product',
-                    `Product #${i + 1} is missing Inventory ID.`,
-                    'error'
-                );
-
-                return;
-            }
-
-
-            if (!product.productId) {
-
-                this.showToast(
-                    'Invalid Cart Product',
-                    `Product #${i + 1} is missing Product ID.`,
-                    'error'
-                );
-
-                return;
-            }
-
-
-            if (!product.variantId) {
-
-                this.showToast(
-                    'Invalid Cart Product',
-                    `Product #${i + 1} is missing Variant ID.`,
-                    'error'
-                );
-
-                return;
-            }
-
-
-            if (
-                !product.price ||
-                Number(product.price) <= 0
-            ) {
-
-                this.showToast(
-                    'Invalid Cart Product',
-                    `Product #${i + 1} has an invalid price.`,
-                    'error'
-                );
-
-                return;
-            }
-
-
-            if (
-                !product.qty ||
-                Number(product.qty) <= 0
-            ) {
-
-                this.showToast(
-                    'Invalid Quantity',
-                    `Product #${i + 1} has an invalid quantity.`,
-                    'error'
-                );
-
-                return;
-            }
-        }
-
-
-        try {
-
-            this.calculateTotals();
-
-
-            const productsPayload =
-                this.selectedProducts.map(
-                    product => ({
-
-                        inventoryId:
-                            product.inventoryId,
-
-                        productId:
-                            product.productId,
-
-                        variantId:
-                            product.variantId,
-
-                        qty:
-                            Number(
-                                product.qty
-                            ),
-
-                        price:
-                            Number(
-                                product.price
-                            ),
-
-                        total:
-                            Number(
-                                product.total
-                            ),
-
-                        size:
-                            product.size
-                                ? String(
-                                    product.size
-                                )
-                                : '',
-
-                        colour:
-                            product.colour
-                                ? String(
-                                    product.colour
-                                )
-                                : '',
-
-                        barcode:
-                            product.barcode
-                                ? String(
-                                    product.barcode
-                                )
-                                : ''
-
-                    })
-                );
-
-
-            const requestPayload = {
-
-                customerId:
-                    this.selectedCustomerId,
-
-                outletId:
-                    this.selectedOutletId,
-
-                offerId:
-                    this.selectedOfferId
-                        ? this.selectedOfferId
-                        : null,
-
-                subTotal:
-                    Number(
-                        this.subTotal
-                    ),
-
-                gst:
-                    Number(
-                        this.gst
-                    ),
-
-                taxableAmount:
-                    Number(
-                        this.subTotal
-                    ),
-
-                offerDiscount:
-                    Number(
-                        this.offerDiscount
-                    ),
-
-                manualDiscount:
-                    Number(
-                        this.manualDiscount
-                    ),
-
-                totalDiscount:
-                    Number(
-                        this.totalDiscount
-                    ),
-
-                netAmount:
-                    Number(
-                        this.grandTotal
-                    ),
-
-                products:
-                    productsPayload
-
-            };
-
-
-            const orderId =
-                await createOrderApex({
-
-                    jsonPayload:
-                        JSON.stringify(
-                            requestPayload
-                        )
-
-                });
-
-
-            this.createdOrderId =
-                orderId;
-
-
+        if (!product.price || Number(product.price) <= 0) {
             this.showToast(
-                'Success',
-                `Order Created Successfully: ${orderId}`,
-                'success'
-            );
-
-
-            this.selectedProducts =
-                [];
-
-
-            this.selectedOfferId =
-                null;
-
-            this.selectedOfferName =
-                '';
-
-            this.selectedOfferType =
-                '';
-
-            this.selectedOfferValue =
-                '';
-
-            this.offerDiscount =
-                0;
-
-            this.manualDiscount =
-                0;
-
-
-            this.calculateTotals();
-
-
-            this.refreshTodaysOrdersRail();
-
-
-        } catch (error) {
-
-            console.error(
-                'Create Order Error:',
-                error
-            );
-
-
-            this.showToast(
-                'Error Creating Order',
-                error?.body?.message ||
-                    error?.message ||
-                    'An unexpected error occurred.',
+                'Invalid Cart Product',
+                `Product #${i + 1} has an invalid price.`,
                 'error'
             );
+            return;
+        }
+
+        if (!product.qty || Number(product.qty) <= 0) {
+            this.showToast(
+                'Invalid Quantity',
+                `Product #${i + 1} has an invalid quantity.`,
+                'error'
+            );
+            return;
         }
     }
 
+    try {
+        this.calculateTotals();
 
-    // =====================================================
-    // GENERATE INVOICE
-    // =====================================================
+        const productsPayload = this.selectedProducts.map(product => ({
+            inventoryId: product.inventoryId,
+            productId: product.productId,
+            variantId: product.variantId,
+            qty: Number(product.qty),
+            price: Number(product.price),
+            total: Number(product.total),
+            size: product.size ? String(product.size) : '',
+            colour: product.colour ? String(product.colour) : '',
+            barcode: product.barcode ? String(product.barcode) : ''
+        }));
 
-    generateInvoice() {
+        const requestPayload = {
+            customerId: this.selectedCustomerId,
+            outletId: this.selectedOutletId,
+            offerId: this.selectedOfferId ? this.selectedOfferId : null,
+            subTotal: Number(this.subTotal),
+            gst: Number(this.gst),
+            taxableAmount: Number(this.subTotal),
+            offerDiscount: Number(this.offerDiscount),
+            manualDiscount: Number(this.manualDiscount),
+            totalDiscount: Number(this.totalDiscount),
+            netAmount: Number(this.grandTotal),
+            products: productsPayload
+        };
 
-        if (!this.createdOrderId) {
+        const orderId = await createOrderApex({
+            jsonPayload: JSON.stringify(requestPayload)
+        });
 
-            this.showToast(
-                'No Order Yet',
-                'Please click "Create Order" first, then generate the invoice.',
-                'warning'
-            );
+        // Store Order ID for Invoice Generation
+        this.createdOrderId = orderId;
 
-            return;
-        }
+        this.showToast(
+            'Success',
+            `Order Created Successfully: ${orderId}`,
+            'success'
+        );
 
+        // DO NOT clear this.selectedProducts or reset discounts here!
+        // Leaving them intact preserves the UI for generating the invoice.
 
-        this[
-            NavigationMixin.GenerateUrl
-        ]({
-
-            type:
-                'standard__webPage',
-
-            attributes: {
-
-                url:
-                    '/apex/InvoicePdf?orderId=' +
-                    this.createdOrderId
-
-            }
-
-        })
-
-            .then(url => {
-
-                window.open(
-                    url,
-                    '_blank'
-                );
-
-            })
-
-            .catch(error => {
-
-                console.error(
-                    'Invoice PDF Error:',
-                    error
-                );
-
-
-                this.showToast(
-                    'Error',
-                    'Could not open the invoice PDF.',
-                    'error'
-                );
-            });
+    } catch (error) {
+        console.error('Create Order Error:', error);
+        this.showToast(
+            'Error Creating Order',
+            error?.body?.message || error?.message || 'An unexpected error occurred.',
+            'error'
+        );
     }
+}
+
+// =====================================================
+// RESET CONSOLE (Triggered ONLY after Generate Invoice)
+// =====================================================
+resetOrderConsole() {
+    // 1. Refresh Today's Orders while outletId is still valid
+    if (this.selectedOutletId) {
+        this.refreshTodaysOrdersRail();
+    }
+
+    // 2. Clear Order & Customer Data
+    this.createdOrderId = null;
+    this.selectedCustomer = null;
+    this.selectedCustomerId = null;
+    this.selectedCustomerName = '';
+
+    // 3. Clear Outlet Data
+    this.outletSearchKey = '';
+    this.outlets = [];
+    this.selectedOutletId = null;
+    this.selectedOutletName = '';
+
+    // 4. Clear Cart & Totals
+    this.selectedProducts = [];
+    this.subTotal = 0;
+    this.gst = 0;
+    this.grossTotal = 0;
+    this.offerDiscount = 0;
+    this.manualDiscount = 0;
+    this.totalDiscount = 0;
+    this.grandTotal = 0;
+
+    // 5. Clear Offers
+    this.selectedOfferId = null;
+    this.selectedOfferName = '';
+    this.selectedOfferType = '';
+    this.selectedOfferValue = '';
+
+    this.calculateTotals();
+
+    // 6. Reset all text input UI elements across the component
+    const inputs = this.template.querySelectorAll('input');
+    if (inputs) {
+        inputs.forEach(input => {
+            input.value = '';
+        });
+    }
+}
+
+
+// GENERATE INVOICE
+
+generateInvoice() {
+    if (!this.createdOrderId) {
+        this.showToast(
+            'No Order Yet',
+            'Please click "Create Order" first, then generate the invoice.',
+            'warning'
+        );
+        return;
+    }
+
+    const orderId = this.createdOrderId;
+
+    // basePath is '' in Lightning Experience and '/cambridgegarments'
+    // (or whatever your site prefix is) when running inside the Experience Cloud site,
+    // so this same code works in both places.
+    let prefix = '';
+
+    try {
+        prefix = basePath ? basePath.replace(/\/$/, '') : '';
+    } catch (e) {
+        console.warn('basePath not available in this context, falling back to empty prefix.', e);
+        prefix = '';
+    }
+
+    const url = `${prefix}/apex/InvoicePdf?orderId=${orderId}`;
+
+    // Call window.open() synchronously, right in the click handler,
+    // so the browser doesn't treat it as a blocked popup.
+    window.open(url, '_blank');
+
+    this.resetOrderConsole();
+
+    this.showToast(
+        'Invoice Generated',
+        'Invoice generated successfully. POS screen is ready for the next order.',
+        'success'
+    );
+}
 
 
     // =====================================================
@@ -1485,6 +1345,8 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
         this.selectedReturnOutletId =
             this.selectedOutletId;
 
+        this.selectedReturnOrderTotal =
+            Number(selectedOrder.TotalAmount) || 0;
 
         this.showReturnExchange =
             true;
@@ -1495,6 +1357,9 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
 
         this.showReturnExchange =
             false;
+
+        this.selectedReturnOrderTotal =
+        0;
     }
 
 
@@ -1973,7 +1838,7 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
     // DEFECT CASE CREATE
     // =====================================================
 
-    handleDefectCaseCreate(event) {
+    handleDefectCaseCreate() {
 
         console.log(
             '========== CREATE DEFECT CASE =========='

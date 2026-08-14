@@ -214,7 +214,8 @@ public with sharing class OrderConsoleController {
                 'FROM Order_POC__c ' +
                 'WHERE Outlet__c = \'' +
                 String.escapeSingleQuotes(String.valueOf(outletId)) +
-                '\'';
+                '\'' +
+                ' AND CreatedDate = LAST_N_DAYS:7';
 
             if (String.isNotBlank(customerSearchText)) {
                 String searchPattern =
@@ -232,7 +233,7 @@ public with sharing class OrderConsoleController {
                     '\')';
             }
 
-            baseSelect += ' ORDER BY CreatedDate DESC LIMIT 20';
+            baseSelect += ' ORDER BY CreatedDate DESC LIMIT 500';
 
             return Database.query(baseSelect);
         } catch (Exception e) {

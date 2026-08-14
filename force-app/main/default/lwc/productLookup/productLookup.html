@@ -98,87 +98,99 @@
                             PRODUCT VARIANTS
                         </div>
 
-                        <template
-                            for:each={product.variants}
-                            for:item="variant">
+                        <div class="variantGrid">
 
-                            <div
-                                key={variant.inventoryId}
-                                class="variantCard">
+                            <template
+                                for:each={product.variants}
+                                for:item="variant">
 
-                                <div class="variantIcon">
+                                <div
+                                    key={variant.inventoryId}
+                                    class="variantCard">
 
-                                    <lightning-icon
-                                        icon-name="utility:product"
-                                        size="small">
-                                    </lightning-icon>
+                                    <div class="variantCardTop">
+
+                                        <div class="variantIcon">
+
+                                            <lightning-icon
+                                                icon-name="utility:product"
+                                                size="small">
+                                            </lightning-icon>
+
+                                        </div>
+
+                                        <div class="variantInfo">
+
+                                            <div class="variantType">
+                                                VARIANT
+                                            </div>
+
+                                            <div class="variantLabel">
+                                                {variant.size}
+                                                {variant.colour}
+                                            </div>
+
+                                            <div class="variantStock">
+                                                Available :
+                                                {variant.quantityAvailable}
+                                            </div>
+
+                                        </div>
+
+                                    </div>
+
+
+                                    <div class="variantCardAction">
+
+                                        <!-- ADD -->
+
+                                        <template if:false={variant.qty}>
+
+                                            <lightning-button
+                                                label="Add"
+                                                variant="brand"
+                                                data-id={variant.inventoryId}
+                                                onclick={addProduct}>
+                                            </lightning-button>
+
+                                        </template>
+
+
+                                        <!-- QUANTITY -->
+
+                                        <template if:true={variant.qty}>
+
+                                            <div class="qtyBox">
+
+                                                <button
+                                                    class="qtyBtn"
+                                                    data-id={variant.inventoryId}
+                                                    onclick={decreaseQty}>
+                                                    -
+                                                </button>
+
+                                                <span class="qtyNumber">
+                                                    {variant.qty}
+                                                </span>
+
+                                                <button
+                                                    class="qtyBtn"
+                                                    data-id={variant.inventoryId}
+                                                    onclick={increaseQty}>
+                                                    +
+                                                </button>
+
+                                            </div>
+
+                                        </template>
+
+                                    </div>
 
                                 </div>
 
-                                <div class="variantInfo">
+                            </template>
 
-                                    <div class="variantType">
-                                        VARIANT
-                                    </div>
-
-                                    <div class="variantLabel">
-                                        {variant.size}
-                                        {variant.colour}
-                                    </div>
-
-                                    <div class="variantStock">
-                                        Available :
-                                        {variant.quantityAvailable}
-                                    </div>
-
-                                </div>
-
-
-                                <!-- ADD -->
-
-                                <template if:false={variant.qty}>
-
-                                    <lightning-button
-                                        label="Add"
-                                        variant="brand"
-                                        data-id={variant.inventoryId}
-                                        onclick={addProduct}>
-                                    </lightning-button>
-
-                                </template>
-
-
-                                <!-- QUANTITY -->
-
-                                <template if:true={variant.qty}>
-
-                                    <div class="qtyBox">
-
-                                        <button
-                                            class="qtyBtn"
-                                            data-id={variant.inventoryId}
-                                            onclick={decreaseQty}>
-                                            -
-                                        </button>
-
-                                        <span class="qtyNumber">
-                                            {variant.qty}
-                                        </span>
-
-                                        <button
-                                            class="qtyBtn"
-                                            data-id={variant.inventoryId}
-                                            onclick={increaseQty}>
-                                            +
-                                        </button>
-
-                                    </div>
-
-                                </template>
-
-                            </div>
-
-                        </template>
+                        </div>
 
                     </div>
 
