@@ -9,6 +9,7 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 export default class CustomerLookup extends LightningElement {
 
     @api outletId;
+    @api outletName;
 
     @track searchKey = '';
     @track customers = [];
@@ -16,7 +17,7 @@ export default class CustomerLookup extends LightningElement {
     @track showModal = false;
     @track selectedCustomer;
 
-    // Outlet Lookup
+    // Outlet Lookup (used only when no outlet was passed from the parent)
     @track outletSearchKey = '';
     @track outlets = [];
     @track selectedOutletId = '';
@@ -28,6 +29,14 @@ export default class CustomerLookup extends LightningElement {
         email: '',
         address: ''
     };
+
+    // ===========================
+    // Whether the parent already gave us an outlet
+    // ===========================
+
+    get hasParentOutlet() {
+        return !!this.outletId;
+    }
 
     // ===========================
     // Customer Search
@@ -93,14 +102,33 @@ export default class CustomerLookup extends LightningElement {
             address: ''
         };
 
-        this.outletSearchKey = '';
-        this.selectedOutletId = '';
-        this.selectedOutletName = '';
-        this.outlets = [];
+        this.initOutletFromParent();
     }
 
     closeModal() {
         this.showModal = false;
+    }
+
+    // ===========================
+    // Auto-fill Outlet from parent, or reset for manual search
+    // ===========================
+
+    initOutletFromParent() {
+
+        if (this.outletId) {
+
+            this.selectedOutletId = this.outletId;
+            this.selectedOutletName = this.outletName || '';
+            this.outletSearchKey = this.outletName || '';
+            this.outlets = [];
+
+        } else {
+
+            this.outletSearchKey = '';
+            this.selectedOutletId = '';
+            this.selectedOutletName = '';
+            this.outlets = [];
+        }
     }
 
     // ===========================
@@ -114,7 +142,7 @@ export default class CustomerLookup extends LightningElement {
     }
 
     // ===========================
-    // Outlet Search
+    // Outlet Search (fallback only — no outlet came from parent)
     // ===========================
 
     handleOutletSearch(event) {
@@ -140,7 +168,7 @@ export default class CustomerLookup extends LightningElement {
     }
 
     // ===========================
-    // Select Outlet
+    // Select Outlet (fallback only)
     // ===========================
 
     selectOutlet(event) {
@@ -236,10 +264,7 @@ export default class CustomerLookup extends LightningElement {
                 address: ''
             };
 
-            this.selectedOutletId = '';
-            this.selectedOutletName = '';
-            this.outletSearchKey = '';
-            this.outlets = [];
+            this.initOutletFromParent();
 
         })
         .catch(error => {

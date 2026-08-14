@@ -66,35 +66,52 @@
 
                             <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-m-bottom_x-small">
                                 <c-customer-lookup
-                                    outlet-id={selectedOutletId}
+                                   outlet-id={selectedOutletId}
+                                    outlet-name={selectedOutletName}
                                     oncustomerselected={handleCustomerSelected}>
                                 </c-customer-lookup>
                             </div>
 
                             <!-- Outlet Search with relative wrapper -->
                             <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-m-bottom_x-small outlet-lookup-container">
-                                <lightning-input
-                                    type="search"
-                                    label="Outlet"
-                                    placeholder="Search Outlet..."
-                                    value={outletSearchKey}
-                                    onchange={handleOutletSearch}>
-                                </lightning-input>
 
-                                <template if:true={outlets.length}>
-                                    <div class="lookupBox">
-                                        <template for:each={outlets} for:item="outlet">
-                                            <div
-                                                key={outlet.Id}
-                                                class="lookupItem"
-                                                data-id={outlet.Id}
-                                                onclick={selectOutlet}>
-                                                <lightning-icon icon-name="utility:store" size="xx-small" class="slds-m-right_x-small pos-lookup-icon"></lightning-icon>
-                                                <strong>{outlet.Name}</strong>
-                                            </div>
-                                        </template>
-                                    </div>
+                                <template if:false={isOutletAutoSelected}>
+
+                                    <lightning-input
+                                        type="search"
+                                        label="Outlet"
+                                        placeholder="Search Outlet..."
+                                        value={outletSearchKey}
+                                        onchange={handleOutletSearch}>
+                                    </lightning-input>
+
+                                    <template if:true={outlets.length}>
+                                        <div class="lookupBox">
+                                            <template for:each={outlets} for:item="outlet">
+                                                <div
+                                                    key={outlet.Id}
+                                                    class="lookupItem"
+                                                    data-id={outlet.Id}
+                                                    onclick={selectOutlet}>
+                                                    <lightning-icon icon-name="utility:store" size="xx-small" class="slds-m-right_x-small pos-lookup-icon"></lightning-icon>
+                                                    <strong>{outlet.Name}</strong>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </template>
+
                                 </template>
+
+                                <template if:true={isOutletAutoSelected}>
+
+                                    <lightning-input
+                                        label="Outlet"
+                                        value={selectedOutletName}
+                                        disabled>
+                                    </lightning-input>
+
+                                </template>
+
                             </div>
                         </div>
 

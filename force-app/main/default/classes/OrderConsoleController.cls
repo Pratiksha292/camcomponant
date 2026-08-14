@@ -68,6 +68,41 @@ public with sharing class OrderConsoleController {
     }
 
     @AuraEnabled(cacheable=true)
+public static Account getCurrentUserOutlet() {
+
+    Id currentUserId = UserInfo.getUserId();
+
+    List<User> users = [
+        SELECT Id, ContactId, Contact.AccountId, Contact.Outlet__c
+        FROM User
+        WHERE Id = :currentUserId
+        LIMIT 1
+    ];
+
+    if (users.isEmpty() || users[0].ContactId == null) {
+        // Internal user with no Contact (e.g. system admin) — no auto outlet
+        return null;
+    }
+
+    Id outletAccountId = users[0].Contact.AccountId != null
+        ? users[0].Contact.AccountId
+        : users[0].Contact.Outlet__c;
+
+    if (outletAccountId == null) {
+        return null;
+    }
+
+    List<Account> outlets = [
+        SELECT Id, Name
+        FROM Account
+        WHERE Id = :outletAccountId
+        LIMIT 1
+    ];
+
+    return outlets.isEmpty() ? null : outlets[0];
+}
+
+    @AuraEnabled(cacheable=true)
     public static List<Account> searchOutlet(String searchText) {
         if (String.isBlank(searchText)) {
             return new List<Account>();

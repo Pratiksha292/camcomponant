@@ -9,6 +9,7 @@ import findProductByBarcode from '@salesforce/apex/ScanBarcodeController.findPro
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
 import basePath from '@salesforce/community/basePath';
+import getCurrentUserOutlet from '@salesforce/apex/OrderConsoleController.getCurrentUserOutlet';
 
 export default class OrderConsole extends NavigationMixin(LightningElement) {
 
@@ -38,6 +39,7 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
 
     @track outletSearchKey = '';
     @track outlets = [];
+    @track isOutletAutoSelected = false;
 
     selectedOutletId = null;
     selectedOutletName = '';
@@ -85,13 +87,6 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
     // =====================================================
 
     @track selectedProducts = [];
-
-
-    /*
-    selectedOfferId = null;
-    selectedOfferName = '';
-    selectedOfferType = '';
-    selectedOfferValue = '';*/
 
 
     // =====================================================
@@ -165,7 +160,35 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
                 '';
         }
     }
+    // =====================================================
+    // LIFECYCLE
+    // =====================================================
 
+    connectedCallback() {
+        this.loadCurrentUserOutlet();
+    }
+
+    loadCurrentUserOutlet() {
+
+        getCurrentUserOutlet()
+            .then(result => {
+
+                if (result && result.Id) {
+
+                    this.selectedOutletId = result.Id;
+                    this.selectedOutletName = result.Name;
+                    this.isOutletAutoSelected = true;
+                }
+            })
+            .catch(error => {
+
+                console.error(
+                    'Error loading current user outlet:',
+                    error
+                );
+                // Falls back to manual search — isOutletAutoSelected stays false
+            });
+    }
 
     // =====================================================
     // OUTLET SEARCH
@@ -1378,6 +1401,15 @@ generateInvoice() {
         this.fetchRecentOrders();
     }
 
+    handleDefectCaseCreated(event) {
+
+    console.log(
+        'Defect Case Created:',
+        event.detail?.caseId
+    );
+    this.fetchRecentOrders();
+}
+
 
     // =====================================================
     // FETCH RECENT ORDERS
@@ -1616,19 +1648,26 @@ generateInvoice() {
 
 
         if (
-            typeof todaysOrdersComponent.refresh ===
-            'function'
-        ) {
+                typeof todaysOrdersComponent.refreshProducts ===
+                'function'
+            ) {
 
-            todaysOrdersComponent.refresh();
+                todaysOrdersComponent.refreshProducts();
 
-        } else if (
-            typeof todaysOrdersComponent.fetchRecentOrders ===
-            'function'
-        ) {
+            } else if (
+                typeof todaysOrdersComponent.refresh ===
+                'function'
+            ) {
 
-            todaysOrdersComponent.fetchRecentOrders();
-        }
+                todaysOrdersComponent.refresh();
+
+            } else if (
+                typeof todaysOrdersComponent.fetchRecentOrders ===
+                'function'
+            ) {
+
+                todaysOrdersComponent.fetchRecentOrders();
+            }
     }
 
     // DEFECT CASE

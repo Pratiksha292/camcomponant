@@ -7,7 +7,7 @@ using CURRENT live stock so Add respects today's inventory.
 */
 public with sharing class TodayOrderCreationController {
 
-    @AuraEnabled(cacheable=true)
+    @AuraEnabled(cacheable=false)
     public static List<ProductSearchWrapper> getTodaysOrderedProducts(Id outletId) {
 
     List<ProductSearchWrapper> products = new List<ProductSearchWrapper>();

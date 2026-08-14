@@ -102,25 +102,14 @@ export default class DefectCase extends LightningElement {
 
     defectTypeOptions = [
 
-        {
-            label: 'Damaged',
-            value: 'Damaged'
-        },
+    { label: 'Damaged', value: 'Damaged' },
+    { label: 'Defective', value: 'Defective' },
+    { label: 'Wrong Product', value: 'Wrong Product' },
+    { label: 'Other', value: 'Other' },
+    { label: 'Wrong Colour', value: 'Wrong Colour' },
+    { label: 'Wrong Size', value: 'Wrong Size' },
+    { label: 'Quality Issue', value: 'Quality Issue' }
 
-        {
-            label: 'Defective',
-            value: 'Defective'
-        },
-
-        {
-            label: 'Wrong Product',
-            value: 'Wrong Product'
-        },
-
-        {
-            label: 'Quality Issue',
-            value: 'Quality Issue'
-        }
 
     ];
 

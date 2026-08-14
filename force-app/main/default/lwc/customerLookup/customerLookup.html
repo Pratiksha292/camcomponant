@@ -88,37 +88,51 @@
                     </lightning-input>
 
                     <!-- Outlet Lookup -->
-                    <lightning-input
-                        type="search"
-                        label="Outlet"
-                        placeholder="Search Outlet..."
-                        value={outletSearchKey}
-                        onchange={handleOutletSearch}
-                        required>
-                    </lightning-input>
+                    <template if:false={hasParentOutlet}>
 
-                    <!-- Outlet Search Results -->
-                    <template if:true={outlets.length}>
+                        <lightning-input
+                            type="search"
+                            label="Outlet"
+                            placeholder="Search Outlet..."
+                            value={outletSearchKey}
+                            onchange={handleOutletSearch}
+                            required>
+                        </lightning-input>
 
-                        <div class="lookupBox">
+                        <!-- Outlet Search Results -->
+                        <template if:true={outlets.length}>
 
-                            <template
-                                for:each={outlets}
-                                for:item="outlet">
+                            <div class="lookupBox">
 
-                                <div
-                                    key={outlet.Id}
-                                    class="lookupItem"
-                                    data-id={outlet.Id}
-                                    onclick={selectOutlet}>
+                                <template
+                                    for:each={outlets}
+                                    for:item="outlet">
 
-                                    <strong>{outlet.Name}</strong>
+                                    <div
+                                        key={outlet.Id}
+                                        class="lookupItem"
+                                        data-id={outlet.Id}
+                                        onclick={selectOutlet}>
 
-                                </div>
+                                        <strong>{outlet.Name}</strong>
 
-                            </template>
+                                    </div>
 
-                        </div>
+                                </template>
+
+                            </div>
+
+                        </template>
+
+                    </template>
+
+                    <template if:true={hasParentOutlet}>
+
+                        <lightning-input
+                            label="Outlet"
+                            value={selectedOutletName}
+                            disabled>
+                        </lightning-input>
 
                     </template>
 

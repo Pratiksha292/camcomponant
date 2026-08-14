@@ -28,12 +28,7 @@ export default class ReturnExchange extends LightningElement {
     // =========================================================
 
     @track returnOrderLines = [];
-    @track showReturnExchange = false;
-
-    @track selectedReturnOrderId = null;
-    @track selectedReturnCustomerId = null;
-    @track selectedReturnOutletId = null;
-    @track selectedReturnOrderTotal = 0;
+    
 
     isLoading = false;
 
