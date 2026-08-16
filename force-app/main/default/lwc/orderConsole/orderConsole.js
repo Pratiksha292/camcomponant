@@ -8,7 +8,6 @@ import findProductByBarcode from '@salesforce/apex/ScanBarcodeController.findPro
 
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
-import basePath from '@salesforce/community/basePath';
 import getCurrentUserOutlet from '@salesforce/apex/OrderConsoleController.getCurrentUserOutlet';
 
 export default class OrderConsole extends NavigationMixin(LightningElement) {
@@ -1216,31 +1215,35 @@ generateInvoice() {
 
     const orderId = this.createdOrderId;
 
-    // basePath is '' in Lightning Experience and '/cambridgegarments'
-    // (or whatever your site prefix is) when running inside the Experience Cloud site,
-    // so this same code works in both places.
-    let prefix = '';
+    // Resolve the correct URL (with the right site/app prefix) via NavigationMixin
+    // instead of the @salesforce/community/basePath scoped module, which only
+    // resolves inside Experience Cloud and breaks this component when it's placed
+    // on a plain Lightning App Page (e.g. Billing Center).
+    this[NavigationMixin.GenerateUrl]({
+        type: 'standard__webPage',
+        attributes: {
+            url: `/apex/InvoicePdf?orderId=${orderId}`
+        }
+    })
+        .then(url => {
+            window.open(url, '_blank');
 
-    try {
-        prefix = basePath ? basePath.replace(/\/$/, '') : '';
-    } catch (e) {
-        console.warn('basePath not available in this context, falling back to empty prefix.', e);
-        prefix = '';
-    }
+            this.resetOrderConsole();
 
-    const url = `${prefix}/apex/InvoicePdf?orderId=${orderId}`;
-
-    // Call window.open() synchronously, right in the click handler,
-    // so the browser doesn't treat it as a blocked popup.
-    window.open(url, '_blank');
-
-    this.resetOrderConsole();
-
-    this.showToast(
-        'Invoice Generated',
-        'Invoice generated successfully. POS screen is ready for the next order.',
-        'success'
-    );
+            this.showToast(
+                'Invoice Generated',
+                'Invoice generated successfully. POS screen is ready for the next order.',
+                'success'
+            );
+        })
+        .catch(e => {
+            console.error('Failed to generate invoice URL.', e);
+            this.showToast(
+                'Error',
+                'Could not open the invoice. Please try again.',
+                'error'
+            );
+        });
 }
 
 
