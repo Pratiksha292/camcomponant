@@ -282,7 +282,11 @@ export default class ProductLookup extends LightningElement {
 
                     variants: [],
 
-                    totalQtyInCart: 0
+                    totalQtyInCart: 0,
+
+                    // First variant image found for this product is used
+                    // as the representative thumbnail on the group header
+                    imageUrl: null
 
                 });
 
@@ -290,9 +294,23 @@ export default class ProductLookup extends LightningElement {
 
             const group = groupMap.get(key);
 
-            group.variants.push(variant);
+            // Decorate each variant row with an icon-fallback flag so the
+            // template can hide the placeholder icon once an image loads
+            group.variants.push({
+
+                ...variant,
+
+                iconHidden: variant.imageUrl ? 'iconHidden' : ''
+
+            });
 
             group.totalQtyInCart += (variant.qty || 0);
+
+            if (!group.imageUrl && variant.imageUrl) {
+
+                group.imageUrl = variant.imageUrl;
+
+            }
 
         });
 
@@ -307,6 +325,8 @@ export default class ProductLookup extends LightningElement {
                 ...group,
 
                 isExpanded,
+
+                iconHidden: group.imageUrl ? 'iconHidden' : '',
 
                 chevronIcon: isExpanded
                     ? 'utility:chevronup'
@@ -323,6 +343,32 @@ export default class ProductLookup extends LightningElement {
             };
 
         });
+
+    }
+
+
+    /*
+    =====================================================
+    IMAGE ERROR
+    Falls back to the placeholder icon if the stored file
+    can't be rendered (deleted file, expired session, etc).
+    =====================================================
+    */
+
+    handleImageError(event) {
+
+        const img = event.target;
+
+        img.style.display = 'none';
+
+        const iconEl = img.parentElement &&
+            img.parentElement.querySelector('lightning-icon');
+
+        if (iconEl) {
+
+            iconEl.classList.remove('iconHidden');
+
+        }
 
     }
 

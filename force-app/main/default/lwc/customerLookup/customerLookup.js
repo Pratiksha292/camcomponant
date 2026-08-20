@@ -39,6 +39,21 @@ export default class CustomerLookup extends LightningElement {
     }
 
     // ===========================
+    // Clear (called by the parent after Generate Invoice) — searchKey and
+    // selectedCustomer live only inside this component, so the parent
+    // resetting its own selectedCustomerName does not clear this box on
+    // its own; the parent must call this explicitly.
+    // ===========================
+
+    @api
+    clearCustomer() {
+        this.searchKey = '';
+        this.selectedCustomer = null;
+        this.customers = [];
+        this.showCreateButton = false;
+    }
+
+    // ===========================
     // Customer Search
     // ===========================
 

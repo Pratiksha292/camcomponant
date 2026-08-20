@@ -5,10 +5,10 @@ import searchOutlet from '@salesforce/apex/OrderConsoleController.searchOutlet';
 import createOrderApex from '@salesforce/apex/OrderCreationController.createOrder';
 import getRecentOrders from '@salesforce/apex/OrderConsoleController.getRecentOrders';
 import findProductByBarcode from '@salesforce/apex/ScanBarcodeController.findProductByBarcode';
+import updateOrderStatusOnInvoice from '@salesforce/apex/OrderConsoleController.updateOrderStatusOnInvoice';
 
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
-import basePath from '@salesforce/community/basePath';
 import getCurrentUserOutlet from '@salesforce/apex/OrderConsoleController.getCurrentUserOutlet';
 
 export default class OrderConsole extends NavigationMixin(LightningElement) {
@@ -18,6 +18,7 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
     // =====================================================
 
     createdOrderId = null;
+    createdInvoiceId = null;
 
     orderNumber = 'ORD-00025';
     invoiceNumber = 'INV-00025';
@@ -52,6 +53,11 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
     @track isRecentOrdersOpen = false;
     @track recentOrders = [];
     @track isLoadingRecentOrders = false;
+
+    // Order Detail ("view order" one-page screen)
+    @track isOrderDetailOpen = false;
+    @track isLoadingOrderDetail = false;
+    @track orderDetail = null;
     @track recentOrderCustomerSearchKey = '';
 
 
@@ -1101,6 +1107,11 @@ async handleCreateOrder() {
     try {
         this.calculateTotals();
 
+        // Snapshot the cart before the server round-trip. Restored after
+        // the order is created so the invoice summary can't end up empty
+        // no matter what else happens while createOrderApex is in flight.
+        const cartSnapshot = [...this.selectedProducts];
+
         const productsPayload = this.selectedProducts.map(product => ({
             inventoryId: product.inventoryId,
             productId: product.productId,
@@ -1127,21 +1138,27 @@ async handleCreateOrder() {
             products: productsPayload
         };
 
-        const orderId = await createOrderApex({
+        const result = await createOrderApex({
             jsonPayload: JSON.stringify(requestPayload)
         });
 
-        // Store Order ID for Invoice Generation
-        this.createdOrderId = orderId;
-
-        this.showToast(
-            'Success',
-            `Order Created Successfully: ${orderId}`,
-            'success'
-        );
+        // Store Order ID and Invoice ID for Invoice Generation
+        this.createdOrderId = result.orderId;
+        this.createdInvoiceId = result.invoiceId;
 
         // DO NOT clear this.selectedProducts or reset discounts here!
         // Leaving them intact preserves the UI for generating the invoice.
+        // Restore from the snapshot explicitly so the cart still shows the
+        // ordered items even if something else changed the array while
+        // createOrderApex was in flight.
+        this.selectedProducts = cartSnapshot;
+        this.calculateTotals();
+
+        this.showToast(
+            'Success',
+            `Order Created Successfully: ${result.orderId}`,
+            'success'
+        );
 
     } catch (error) {
         console.error('Create Order Error:', error);
@@ -1164,15 +1181,22 @@ resetOrderConsole() {
 
     // 2. Clear Order & Customer Data
     this.createdOrderId = null;
+    this.createdInvoiceId = null;
     this.selectedCustomer = null;
     this.selectedCustomerId = null;
     this.selectedCustomerName = '';
 
-    // 3. Clear Outlet Data
-    this.outletSearchKey = '';
+    // customerLookup keeps its own internal searchKey/selectedCustomer —
+    // clearing the parent's fields above does not touch that child's
+    // display, so it must be told to clear itself explicitly.
+    const customerLookupCmp = this.template.querySelector('c-customer-lookup');
+    if (customerLookupCmp && typeof customerLookupCmp.clearCustomer === 'function') {
+        customerLookupCmp.clearCustomer();
+    }
+
+    // 3. Outlet stays selected across orders (POS terminal is tied to one
+    // outlet for the session) — only clear the search suggestion list.
     this.outlets = [];
-    this.selectedOutletId = null;
-    this.selectedOutletName = '';
 
     // 4. Clear Cart & Totals
     this.selectedProducts = [];
@@ -1214,33 +1238,96 @@ generateInvoice() {
         return;
     }
 
-    const orderId = this.createdOrderId;
-
-    // basePath is '' in Lightning Experience and '/cambridgegarments'
-    // (or whatever your site prefix is) when running inside the Experience Cloud site,
-    // so this same code works in both places.
-    let prefix = '';
-
-    try {
-        prefix = basePath ? basePath.replace(/\/$/, '') : '';
-    } catch (e) {
-        console.warn('basePath not available in this context, falling back to empty prefix.', e);
-        prefix = '';
+    if (!this.createdInvoiceId) {
+        // OrderLineItemTrigger creates the invoice synchronously when the order
+        // is created, so this means it genuinely wasn't found rather than a
+        // timing issue — the InvoicePdf page's controller only ever looks up
+        // by invoice Id, not order Id.
+        this.showToast(
+            'Invoice Not Ready',
+            'No invoice was found for this order yet. Please try creating the order again.',
+            'warning'
+        );
+        return;
     }
 
-    const url = `${prefix}/apex/InvoicePdf?orderId=${orderId}`;
+    const invoiceId = this.createdInvoiceId;
 
-    // Call window.open() synchronously, right in the click handler,
-    // so the browser doesn't treat it as a blocked popup.
-    window.open(url, '_blank');
+    // Open the tab synchronously, inside the click handler, before the
+    // GenerateUrl promise resolves. Browsers only allow window.open() to
+    // open a new tab (rather than getting silently blocked as a popup)
+    // when it runs as a direct result of the user's click — calling it
+    // from inside a .then() happens one microtask too late and was why
+    // the invoice tab never appeared. We navigate this pre-opened tab to
+    // the real PDF URL once we have it.
+    const invoiceTab = window.open('', '_blank');
 
-    this.resetOrderConsole();
+    // Mark the order Delivered / Paid the moment invoicing is kicked off.
+    // Run this alongside GenerateUrl (not chained after it) so it can't
+    // delay opening the invoice tab. Its own .catch() below means a
+    // failure here surfaces as a warning but never blocks the invoice
+    // from being viewed.
+    const statusUpdatePromise = updateOrderStatusOnInvoice({
+        orderId: this.createdOrderId
+    }).catch(e => {
+        console.error('Failed to update order status/payment status.', e);
 
-    this.showToast(
-        'Invoice Generated',
-        'Invoice generated successfully. POS screen is ready for the next order.',
-        'success'
-    );
+        this.showToast(
+            'Order Status Not Updated',
+            'Invoice was generated, but the order Status/Payment Status could not be updated: ' +
+                (e?.body?.message || e?.message || 'An unexpected error occurred.'),
+            'warning'
+        );
+    });
+
+    // Resolve the correct URL (with the right site/app prefix) via NavigationMixin
+    // instead of the @salesforce/community/basePath scoped module, which only
+    // resolves inside Experience Cloud and breaks this component when it's placed
+    // on a plain Lightning App Page (e.g. Billing Center).
+    //
+    // InvoicePdf's controller (InvoicePDFController, shared with the warehouse
+    // Stock Request invoice flow) only reads the "id" param as an Invoice Id —
+    // it does not accept an order Id.
+    this[NavigationMixin.GenerateUrl]({
+        type: 'standard__webPage',
+        attributes: {
+            url: `/apex/InvoicePdf?id=${invoiceId}`
+        }
+    })
+        .then(url => {
+            if (invoiceTab) {
+                invoiceTab.location.href = url;
+            } else {
+                // Popup was blocked even for the synchronous open (e.g. strict
+                // browser settings) — fall back to a direct open so the invoice
+                // is still reachable.
+                window.open(url, '_blank');
+            }
+
+            return statusUpdatePromise;
+        })
+        .then(() => {
+            this.resetOrderConsole();
+
+            this.showToast(
+                'Invoice Generated',
+                'Invoice generated successfully. POS screen is ready for the next order.',
+                'success'
+            );
+        })
+        .catch(e => {
+            console.error('Failed to generate invoice URL.', e);
+
+            if (invoiceTab) {
+                invoiceTab.close();
+            }
+
+            this.showToast(
+                'Error',
+                'Could not open the invoice. Please try again.',
+                'error'
+            );
+        });
 }
 
 
@@ -1383,6 +1470,146 @@ generateInvoice() {
 
         this.selectedReturnOrderTotal =
         0;
+    }
+
+
+    // =====================================================
+    // SHOW INVOICE (from Recent Orders row)
+    // =====================================================
+
+    handleShowInvoice(event) {
+
+        const orderId =
+            event.currentTarget.dataset.id;
+
+        if (!orderId) {
+
+            this.showToast(
+                'Error',
+                'Order Id was not found.',
+                'error'
+            );
+
+            return;
+        }
+
+        // Open the tab synchronously (same reasoning as generateInvoice) so
+        // the browser doesn't treat it as a blocked popup.
+        const invoiceTab = window.open('', '_blank');
+
+        // InvoicePdf's controller also accepts an orderId param directly —
+        // it looks up the most recent invoice for that order — so we don't
+        // need to know the Invoice Id here at all.
+        this[NavigationMixin.GenerateUrl]({
+            type: 'standard__webPage',
+            attributes: {
+                url: `/apex/InvoicePdf?orderId=${orderId}`
+            }
+        })
+            .then(url => {
+                if (invoiceTab) {
+                    invoiceTab.location.href = url;
+                } else {
+                    window.open(url, '_blank');
+                }
+            })
+            .catch(e => {
+                console.error('Failed to open invoice.', e);
+
+                if (invoiceTab) {
+                    invoiceTab.close();
+                }
+
+                this.showToast(
+                    'Error',
+                    'Could not open the invoice. Please try again.',
+                    'error'
+                );
+            });
+    }
+
+
+    // =====================================================
+    // VIEW ORDER DETAIL (one-page "Salesforce-style" screen)
+    // =====================================================
+
+    handleViewOrderDetail(event) {
+
+        const orderId =
+            event.currentTarget.dataset.id;
+
+        if (!orderId) {
+
+            this.showToast(
+                'Error',
+                'Order Id was not found.',
+                'error'
+            );
+
+            return;
+        }
+
+        this.orderDetail = null;
+        this.isOrderDetailOpen = true;
+        this.isLoadingOrderDetail = true;
+
+        // OrderConsoleController does not expose getOrderDetails. Reuse the
+        // supported getRecentOrders action and select the requested order.
+        getRecentOrders({
+            outletId: this.selectedOutletId,
+            customerSearchText: ''
+        })
+            .then(result => {
+
+                this.orderDetail = (result || []).find(
+                    order => order.Id === orderId
+                );
+
+                if (!this.orderDetail) {
+                    throw new Error('Order details were not found.');
+                }
+
+            })
+            .catch(error => {
+
+                console.error('Error loading order detail:', error);
+
+                this.showToast(
+                    'Error',
+                    error?.body?.message ||
+                        error?.message ||
+                        'Failed to load order details.',
+                    'error'
+                );
+
+                this.isOrderDetailOpen = false;
+
+            })
+            .finally(() => {
+
+                this.isLoadingOrderDetail = false;
+
+            });
+    }
+
+
+    handleCloseOrderDetail() {
+
+        this.isOrderDetailOpen = false;
+        this.orderDetail = null;
+    }
+
+
+    // Lets "Show Invoice" / "Return / Exchange" be triggered from inside
+    // the Order Detail screen too, reusing the same handlers as the
+    // Recent Orders row (both read data-id off the clicked element).
+    get hasOrderDetailLines() {
+
+        return (
+            this.orderDetail &&
+            this.orderDetail.lines &&
+            this.orderDetail.lines.length > 0
+        );
     }
 
 

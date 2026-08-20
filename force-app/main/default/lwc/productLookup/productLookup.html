@@ -41,10 +41,21 @@
                     onclick={toggleProduct}>
 
                     <div class="productIcon">
+
+                        <template if:true={product.imageUrl}>
+                            <img
+                                src={product.imageUrl}
+                                alt={product.productName}
+                                class="productImg"
+                                onerror={handleImageError} />
+                        </template>
+
                         <lightning-icon
                             icon-name="utility:product"
-                            size="small">
+                            size="small"
+                            class={product.iconHidden}>
                         </lightning-icon>
+
                     </div>
 
                     <div class="productTitleInfo">
@@ -112,9 +123,18 @@
 
                                         <div class="variantIcon">
 
+                                            <template if:true={variant.imageUrl}>
+                                                <img
+                                                    src={variant.imageUrl}
+                                                    alt={variant.size}
+                                                    class="variantImg"
+                                                    onerror={handleImageError} />
+                                            </template>
+
                                             <lightning-icon
                                                 icon-name="utility:product"
-                                                size="small">
+                                                size="small"
+                                                class={variant.iconHidden}>
                                             </lightning-icon>
 
                                         </div>

@@ -1,86 +1,201 @@
-.todaysOrdersSection {
-    margin-top: 0.5rem;
+:host {
+    display: block;
+    width: 100%;
 }
 
-.sectionTitle {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    font-weight: 700;
-    color: #181818;
-    margin-bottom: 0.6rem;
-}
 
-.tileGrid {
+/* ================================
+   GRID
+================================ */
+
+.variantGrid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.6rem;
+    gap: 14px;
+    padding: 4px;
 }
 
-.productTile {
+
+/* ================================
+   VARIANT CARD
+================================ */
+
+.variantCard {
+    position: relative;
     display: flex;
     align-items: center;
+    min-height: 112px;
+
+    padding: 14px;
+
     background: #ffffff;
-    border: 1px solid #d8dde6;
-    border-radius: 10px;
-    padding: 0.6rem 0.7rem;
-    cursor: pointer;
-    transition: border-color 0.15s ease;
+    border: 1px solid #d8dee8;
+    border-radius: 12px;
+
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+
+    transition:
+        transform 0.15s ease,
+        box-shadow 0.15s ease;
 }
 
-.productTile:hover {
-    border-color: #1589ee;
-    background: #f7f9fc;
+.variantCard:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.09);
 }
 
-.tileIcon {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
+
+/* ================================
+   IMAGE
+================================ */
+
+.variantImageContainer {
+    width: 62px;
+    height: 62px;
+
+    flex-shrink: 0;
+
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #eef4ff;
-    border-radius: 8px;
-    margin-right: 8px;
+
+    margin-right: 12px;
+
+    border-radius: 10px;
+    overflow: hidden;
+
+    background: #f4f6f8;
 }
 
-.tileInfo {
-    flex: 1;
+.variantImage {
+    width: 100%;
+    height: 100%;
+
+    object-fit: cover;
+}
+
+.defaultImage {
+    width: 100%;
+    height: 100%;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+
+/* ================================
+   INFORMATION
+================================ */
+
+.variantInfo {
     min-width: 0;
+    flex: 1;
 }
 
-.tileName {
-    font-size: 13px;
+.variantLabel {
+    margin-bottom: 3px;
+
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1px;
+
+    color: #7b8494;
+}
+
+.variantName {
+    margin-bottom: 5px;
+
+    font-size: 15px;
     font-weight: 700;
-    color: #181818;
+
+    color: #172033;
+
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.tileMeta {
+.availableText {
+    margin-bottom: 5px;
+
     font-size: 11px;
-    color: #706e6b;
-    margin-top: 2px;
+    color: #6b7280;
 }
 
-.tileAddIcon {
-    margin-left: 6px;
-    color: #1589ee;
+.availableText span {
+    color: #198754;
+    font-weight: 600;
 }
+
+.variantPrice {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1268e8;
+}
+
+
+/* ================================
+   ACTION
+================================ */
+
+.variantAction {
+    flex-shrink: 0;
+    margin-left: 10px;
+}
+
+.addButton {
+    --slds-c-button-brand-color-background: #1478f2;
+    --slds-c-button-brand-color-border: #1478f2;
+
+    --slds-c-button-brand-color-background-hover: #0d67d8;
+    --slds-c-button-brand-color-border-hover: #0d67d8;
+}
+
+
+/* ================================
+   LOADING
+================================ */
+
+.loadingContainer {
+    min-height: 120px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+
+/* ================================
+   EMPTY
+================================ */
 
 .emptyMessage {
+    padding: 35px 20px;
+
     text-align: center;
-    color: #706e6b;
-    padding: 1rem;
-    font-style: italic;
-    font-size: 12px;
+
+    font-size: 14px;
+    color: #6b7280;
+
+    border: 1px dashed #d8dee8;
+    border-radius: 12px;
+    background: #fafbfc;
 }
 
-@media screen and (max-width: 480px) {
-    .tileGrid {
+
+/* ================================
+   RESPONSIVE
+================================ */
+
+@media (max-width: 700px) {
+
+    .variantGrid {
         grid-template-columns: 1fr;
     }
+
+    .variantCard {
+        min-height: 105px;
+    }
+
 }

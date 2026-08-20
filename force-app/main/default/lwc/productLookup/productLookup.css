@@ -60,6 +60,18 @@
     background: #eef4ff;
     border-radius: 10px;
     margin-right: 12px;
+    overflow: hidden;
+}
+
+.productImg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 10px;
+}
+
+.iconHidden {
+    display: none;
 }
 
 .productTitleInfo {
@@ -178,6 +190,14 @@
     background: #eef4ff;
     border-radius: 8px;
     margin-right: 10px;
+    overflow: hidden;
+}
+
+.variantImg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 8px;
 }
 
 .variantInfo {

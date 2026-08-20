@@ -1,18 +1,20 @@
 <template>
 
+    <!-- Loading -->
     <template if:true={isLoading}>
-
-        <lightning-spinner
-            alternative-text="Loading today's products"
-            size="small">
-        </lightning-spinner>
-
+        <div class="loadingContainer">
+            <lightning-spinner
+                alternative-text="Loading today's variants"
+                size="small">
+            </lightning-spinner>
+        </div>
     </template>
 
 
+    <!-- Variant Grid -->
     <template if:true={products.length}>
 
-        <div class="productGrid">
+        <div class="variantGrid">
 
             <template
                 for:each={products}
@@ -20,46 +22,65 @@
 
                 <div
                     key={product.inventoryId}
-                    class="todayProduct">
+                    class="variantCard">
 
-                    <div class="productIcon">
+                    <!-- Variant Image -->
+                    <div class="variantImageContainer">
 
-                        <lightning-icon
-                            icon-name="utility:product"
-                            size="small">
-                        </lightning-icon>
+                        <template if:true={product.imageUrl}>
+                            <img
+                                src={product.imageUrl}
+                                alt={product.productName}
+                                class="variantImage" />
+                        </template>
+
+                        <template if:false={product.imageUrl}>
+                            <div class="defaultImage">
+                                <lightning-icon
+                                    icon-name="utility:product"
+                                    size="small">
+                                </lightning-icon>
+                            </div>
+                        </template>
 
                     </div>
 
 
-                    <div class="productInfo">
+                    <!-- Variant Information -->
+                    <div class="variantInfo">
 
-                        <div class="productType">
-                            PRODUCT
+                        <div class="variantLabel">
+                            VARIANT
                         </div>
 
-                        <div class="productName">
-                            {product.productName}
+                        <div class="variantName">
+                            {product.size} {product.colour}
                         </div>
 
-                        <div class="productVariant">
-                            {product.size}
-                            {product.colour}
+                        <div class="availableText">
+                            Available:
+                            <span>{product.availableQuantity}</span>
                         </div>
 
-                        <div class="productPrice">
+                        <div class="variantPrice">
                             ₹ {product.mrp}
                         </div>
 
                     </div>
 
 
-                    <lightning-button
-                        label="Add"
-                        variant="brand"
-                        data-id={product.inventoryId}
-                        onclick={handleAdd}>
-                    </lightning-button>
+                    <!-- Add Button -->
+                    <div class="variantAction">
+
+                        <lightning-button
+                            label="Add"
+                            variant="brand"
+                            data-id={product.inventoryId}
+                            onclick={handleAdd}
+                            class="addButton">
+                        </lightning-button>
+
+                    </div>
 
                 </div>
 
@@ -70,14 +91,13 @@
     </template>
 
 
+    <!-- Empty State -->
     <template if:false={products.length}>
 
         <template if:false={isLoading}>
 
             <div class="emptyMessage">
-
-                No products ordered today.
-
+                No variants ordered today.
             </div>
 
         </template>

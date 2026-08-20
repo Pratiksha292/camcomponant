@@ -1,246 +1,893 @@
 <apex:page controller="InvoicePdfController"
-           renderAs="pdf" applyHtmlTag="true" applyBodyTag="true"
-           showHeader="false" sidebar="false" standardStylesheets="false" title="Invoice">
-<head><style type="text/css">
-    @page {
-        size: A4;
-        margin: 0 0 1.0cm 0;
-        @bottom-center {
-            content: "Cambridge Apparels  -  computer-generated invoice  -  Page " counter(page) " of " counter(pages);
-            font-size: 8px; color: #8A99AD;
-        }
+           renderAs="pdf"
+           showHeader="false"
+           sidebar="false"
+           standardStylesheets="false"
+           applyHtmlTag="false"
+           applyBodyTag="false">
+
+<html>
+<head>
+
+<style>
+
+    /* =====================================================
+       PAGE
+       ===================================================== */
+
+ @page {
+    size: 210mm 297mm;
+    margin: 10mm 12mm;
+}
+
+   html,
+body {
+    margin: 0;
+    padding: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 9px;
+    color: #172033;
+}
+   .invoice-container {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+    /* =====================================================
+       ERROR STATE
+       ===================================================== */
+
+    .error-box {
+        margin: 30px;
+        padding: 16px;
+        border: 1px solid #d71920;
+        background: #fdecec;
+        color: #7a1015;
+        font-size: 11px;
     }
-    body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #2B3A4A; margin: 0; background-color: #F8FAFC; }
-    table { border-collapse: collapse; width: 100%; }
-    td, th { vertical-align: top; }
-    .num { text-align: right; white-space: nowrap; }
-    .wrap { padding: 0 44px; }
 
-    /* HEADER - PASTEL SLATE BLUE */
-    .hdrband td { padding: 26px 44px; }
-    .logo-badge { background-color: #E8823C; color: #ffffff; font-weight: bold; font-size: 18px; padding: 4px 10px; border-radius: 4px; }
-    .brand { color: #ffffff; font-size: 20px; font-weight: bold; }
-    .brand-sub { color: #D1DEE8; font-size: 8px; letter-spacing: 3px; }
-    .inv-word { color: #ffffff; font-size: 32px; font-weight: bold; letter-spacing: 2px; margin: 0; }
-    .inv-ref { color: #E2EDF8; font-size: 11px; }
-    .inv-ref b { color: #ffffff; }
-    .seller { color: #D1DEE8; font-size: 9.5px; line-height: 15px; }
-    .seller b { color: #ffffff; font-size: 10.5px; }
-    .hmeta td { padding: 2px 0; font-size: 10px; color: #E2EDF8; }
-    .hmeta .hl { color: #ffffff; font-weight: bold; padding-right: 16px; }
 
-    /* PARTIES */
-    .plabel { font-size: 12px; font-weight: bold; color: #3B5268; border-bottom: 1px solid #C4D2DC; padding-bottom: 5px; }
-    .pline { font-size: 11px; color: #4A5868; line-height: 17px; }
+    /* =====================================================
+       HEADER
+       ===================================================== */
 
-    /* FULLY BOXED PRODUCTS TABLE */
-    .items-grid { 
-        width: 100%; 
-        margin-top: 24px; 
-        border-collapse: collapse; 
-        border: 1.5px solid #5B7B9A; 
+   .header-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 8px;
+}
+    .header-left {
+        width: 35%;
+        vertical-align: top;
     }
-    .items-grid th { 
-        background-color: #5B7B9A; 
-        color: #ffffff; 
-        font-size: 11px; 
-        font-weight: bold; 
-        padding: 8px 10px; 
-        border: 1px solid #4A637A; 
+
+    .header-center {
+        width: 35%;
+        text-align: center;
+        vertical-align: top;
+    }
+
+    .header-right {
+        width: 30%;
+        text-align: right;
+        vertical-align: top;
+    }
+
+
+    /* =====================================================
+       CAMBRIDGE LOGO
+       ===================================================== */
+
+    .logo-box {
+        width: 175px;
+        height: 58px;
+        background: #d71920;
+        color: white;
+        text-align: center;
+        padding-top: 8px;
+        box-sizing: border-box;
+    }
+
+    .logo-main {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 23px;
+        line-height: 23px;
+        letter-spacing: 1px;
+    }
+
+    .logo-small {
+        font-size: 10px;
+        font-style: italic;
+        margin-top: 1px;
+    }
+
+    .tagline {
+        font-size: 9px;
+        font-weight: bold;
+        margin-top: 7px;
+        color: #17233c;
+    }
+
+
+    /* =====================================================
+       INVOICE TITLE
+       ===================================================== */
+
+    .invoice-title {
+        font-size: 25px;
+        font-weight: bold;
+        color: #17233c;
+        margin-top: 8px;
+    }
+
+
+    /* =====================================================
+       INVOICE NUMBER / DATE
+       ===================================================== */
+
+    .invoice-meta-label {
+        font-size: 10px;
+        color: #17233c;
+        margin-top: 3px;
+    }
+
+    .invoice-number {
+        font-size: 15px;
+        font-weight: bold;
+        color: #d71920;
+        margin-top: 3px;
+    }
+
+    .invoice-date {
+        font-size: 12px;
+        font-weight: bold;
+        color: #17233c;
+        margin-top: 3px;
+    }
+
+
+    /* =====================================================
+       DETAILS SECTION
+       ===================================================== */
+
+   .details-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 2px;
+    margin-bottom: 6px;
+}
+   
+   .details-cell {
+    width: 33.33%;
+    vertical-align: top;
+    padding: 2px 18px 3px 18px;
+}
+
+    .details-cell-first {
+        padding-left: 0;
+    }
+
+    .details-cell-border {
+        border-right: 1px solid #b8c4d6;
+    }
+
+   .details-heading {
+    font-size: 12px;
+    font-weight: bold;
+    color: #174a8b;
+    margin-bottom: 3px;
+}
+
+    .details-label {
+        font-weight: bold;
+        font-size: 10px;
+        margin-top: 4px;
+    }
+
+    .details-value {
+    font-size: 10px;
+    margin-top: 1px;
+    line-height: 12px;
+}
+
+
+    /* =====================================================
+       LINE ITEMS
+       ===================================================== */
+
+   .items-title {
+    font-size: 13px;
+    font-weight: bold;
+    color: #174a8b;
+    margin-top: 4px;
+    margin-bottom: 4px;
+}
+
+    .items-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        margin-bottom: 6px;
+    }
+
+    .items-table tbody tr {
+    height: 22px;
+}
+
+  .items-table th {
+    background: #173f73;
+    color: white;
+    font-size: 9px;
+    font-weight: bold;
+    padding: 6px 5px;
+    text-align: center;
+    border: 1px solid #173f73;
+}
+
+ .items-table td {
+    font-size: 9px;
+    padding: 5px 5px;
+    border-bottom: 1px solid #cbd5e1;
+    color: #17233c;
+    vertical-align: middle;
+}
+
+    .items-table tbody tr {
+        height: 28px;
+    }
+
+    .center {
+        text-align: center;
+    }
+
+    .right {
+        text-align: right;
+    }
+
+    .product-name {
+        font-weight: bold;
+    }
+
+
+    /* =====================================================
+       TOTALS
+       ===================================================== */
+
+   .totals-wrapper {
+    width: 100%;
+    margin-top: 5px;
+}
+
+    .totals-table {
+        width: 45%;
+        margin-left: 55%;
+        border-collapse: collapse;
+        border: 1px solid #cbd5e1;
+    }
+
+   .totals-table td {
+    padding: 5px 9px;
+    font-size: 10px;
+    border-bottom: 1px solid #dbe2ea;
+}
+
+    .total-label {
         text-align: left;
+        color: #17233c;
     }
-    .items-grid td { 
-        padding: 8px 10px; 
-        font-size: 11px; 
-        border: 1px solid #B0C2D1; 
-        background-color: #ffffff;
-    }
-    .items-grid tr.alt td {
-        background-color: #F2F6FA;
-    }
-    .desc-sub { color: #6C7A89; font-size: 10px; }
-    .offer { color: #C56A22; font-size: 10px; font-weight: bold; }
 
-    /* TOTALS TABLE */
-    .tot { border: 1px solid #B0C2D1; border-collapse: collapse; width: 100%; }
-    .tot td { padding: 6px 12px; font-size: 12px; border-bottom: 1px solid #E2EBF2; }
-    .tot .lbl { color: #5B6A78; text-align: right; }
-    .tot .due-lbl { color: #2C3E50; font-weight: bold; text-align: right; font-size: 12.5px; }
-    .tot .due-amt { color: #2C3E50; font-weight: bold; font-size: 13.5px; border-top: 1.5px solid #5B7B9A; background-color: #E8EEF5; }
+    .total-value {
+        text-align: right;
+        font-weight: bold;
+        color: #17233c;
+    }
 
-    /* FOOTER */
-    .foot-h { font-size: 12px; font-weight: bold; color: #3B5268; }
-    .pinfo td { font-size: 10px; padding: 2px 0; }
-    .pinfo .k { color: #3B5268; font-weight: bold; padding-right: 12px; }
-    .pinfo .v { color: #5B6A78; }
-    .note { font-size: 10px; color: #5B6A78; line-height: 15px; }
-    .sig-line { border-top: 1px solid #8FA2B2; }
-    .sig-cap { text-align: center; font-size: 10px; color: #5B6A78; padding-top: 4px; }
-    .foot-bar td { border-top: 1px solid #C4D2DC; padding-top: 10px; font-size: 9px; color: #7B8A98; }
-    .error { border: 1px solid #C0392B; background-color: #FDECEA; color: #C0392B; padding: 14px; margin: 40px; }
-</style></head>
+    /* Visual break between the Subtotal/GST/Gross group and the
+    Discount group, since a table can't use a horizontal rule the way
+       the Order Console cart panel does. */
+    .totals-divider td {
+        border-top: 2px solid #173f73;
+    }
+
+    .total-label-strong {
+        text-align: left;
+        color: #17233c;
+        font-weight: bold;
+    }
+
+    .grand-total td {
+        background: #173f73;
+        color: white;
+        font-size: 13px;
+        font-weight: bold;
+        border-bottom: none;
+        padding: 9px;
+    }
+
+
+    /* =====================================================
+       NOTES
+       ===================================================== */
+
+    .notes-section {
+        margin-top: 18px;
+        width: 55%;
+    }
+
+    .notes-heading {
+        color: #174a8b;
+        font-size: 11px;
+        font-weight: bold;
+        margin-bottom: 5px;
+    }
+
+    .notes-text {
+        font-size: 9px;
+        font-style: italic;
+        line-height: 14px;
+    }
+
+
+    /* =====================================================
+       OFFER SECTION (order-level, shown once - not repeated
+       per line item)
+       ===================================================== */
+
+    .offer-section {
+        margin-top: 8px;
+        padding: 8px 12px;
+        border: 1px solid #b8dfc4;
+        background: #f0fdf4;
+        border-radius: 3px;
+    }
+
+    .offer-heading {
+        color: #15803d;
+        font-size: 10px;
+        font-weight: bold;
+        margin-bottom: 2px;
+    }
+
+    .offer-value {
+        font-size: 10px;
+        color: #166534;
+    }
+
+
+    /* =====================================================
+       FOOTER
+       ===================================================== */
+
+    .footer {
+        margin-top: 25px;
+        border-top: 1px solid #aeb9c8;
+        padding-top: 8px;
+        text-align: center;
+        font-size: 9px;
+        color: #173f73;
+    }
+
+
+</style>
+
+</head>
+
+
 <body>
 
-<apex:outputPanel rendered="{!errorMessage != null}">
-    <div class="error"><strong>Invoice could not be generated.</strong><br/>
-        <apex:outputText value="{!errorMessage}"/></div>
+<!-- =====================================================
+     ERROR STATE
+     The controller sets errorMessage instead of throwing,
+     so show that instead of rendering a half-broken invoice.
+     ===================================================== -->
+<apex:outputPanel rendered="{!NOT(ISBLANK(errorMessage))}"
+                   layout="block">
+    <div class="error-box">
+        {!errorMessage}
+    </div>
 </apex:outputPanel>
 
-<apex:outputPanel rendered="{!errorMessage == null}">
 
-    <!-- ============ HEADER BAND (PASTEL SLATE) ============ -->
-    <table class="hdrband" bgcolor="#5B7B9A">
-        <tr><td bgcolor="#5B7B9A">
-            <!-- top row: logo + INVOICE -->
-            <table>
-                <tr>
-                    <td style="width:55%;">
-                        <span class="logo-badge">&#187;</span>
-                        <span class="brand">&nbsp; Cambridge Apparels</span><br/>
-                        <span class="brand-sub">GREAT CLOTHES, NOTHING MORE</span>
-                    </td>
-                    <td style="width:45%; text-align:right;">
-                        <p class="inv-word">INVOICE</p>
-                        <span class="inv-ref"><b>Ref No.</b> <apex:outputText value="{!invoice.Name}"/></span>
-                    </td>
-                </tr>
-            </table>
-            <!-- bottom row: seller info + dates -->
-            <table style="margin-top:22px;">
-                <tr>
-                    <td style="width:55%;">
-                        <span class="seller">
-                            <b>Cambridge Apparels</b><br/>
-                            Apparel Retail<br/>
-                            Outlet: <apex:outputText value="{!outletName}"/>
-                        </span>
-                    </td>
-                    <td style="width:45%;">
-                        <table class="hmeta" style="width:100%;">
-                            <tr><td class="hl">Invoice Date</td><td class="num"><apex:outputText value="{0,date,dd MMM yyyy}"><apex:param value="{!invoiceDate}"/></apex:outputText></td></tr>
-                            <tr><td class="hl">Order No.</td><td class="num"><apex:outputText value="{!order.Name}"/></td></tr>
-                            <tr><td class="hl">Status</td><td class="num"><apex:outputText value="{!invoice.Status__c}"/> / <apex:outputText value="{!invoice.PaymentStatus__c}"/></td></tr>
-                        </table>
-                    </td>
-                </tr>
-            </table>
-        </td></tr>
+<apex:outputPanel rendered="{!ISBLANK(errorMessage)}"
+                   layout="block">
+
+<div class="invoice-container">
+
+
+    <!-- =================================================
+         HEADER
+    ================================================= -->
+
+    <table class="header-table">
+
+        <tr>
+
+            <!-- LOGO -->
+            <td class="header-left">
+
+                <div class="logo-box">
+
+                    <div class="logo-main">
+                        CAMBRIDGE
+                    </div>
+
+                    <div class="logo-small">
+                        Apparels
+                    </div>
+
+                </div>
+
+                <div class="tagline">
+                    GREAT CLOTHES, NOTHING MORE.
+                </div>
+
+            </td>
+
+
+            <!-- TITLE -->
+            <td class="header-center">
+
+                <div class="invoice-title">
+                    INVOICE
+                </div>
+
+            </td>
+
+
+            <!-- INVOICE META -->
+            <td class="header-right">
+
+                <div class="invoice-meta-label">
+                    Invoice Number
+                </div>
+
+                <div class="invoice-number">
+                    {!invoice.Name}
+                </div>
+
+                <div class="invoice-meta-label">
+                    Invoice Date
+                </div>
+
+                <div class="invoice-date">
+
+                    <!-- Controller exposes invoiceDate (Date) directly, already
+                         defaulted to Date.today() if the record has none, so
+                         no null-guard is needed here. -->
+                    <apex:outputText value="{0,date,dd MMM yyyy}">
+                        <apex:param value="{!invoiceDate}" />
+                    </apex:outputText>
+
+                </div>
+
+            </td>
+
+        </tr>
+
     </table>
 
-    <div class="wrap">
 
-        <!-- ============ BILLED TO / SHIP TO ============ -->
-        <table style="margin-top:24px;">
+
+    <!-- =================================================
+         BILL TO / OUTLET / ORDER DETAILS
+    ================================================= -->
+
+    <table class="details-table">
+
+        <tr>
+
+
+            <!-- FROM -->
+            <td class="details-cell details-cell-first details-cell-border">
+
+                <div class="details-heading">
+                    From
+                </div>
+
+                <div class="details-label">
+                    Cambridge Apparels
+                </div>
+
+                <div class="details-value">
+                    Cambridge Apparels Warehouse
+                </div>
+
+                <div class="details-value">
+                    Warehouse Management
+                </div>
+
+            </td>
+
+
+            <!-- BILL TO -->
+            <td class="details-cell details-cell-border">
+
+                <div class="details-heading">
+                    Bill To
+                </div>
+
+                <div class="details-label">
+                    {!customerName}
+                </div>
+
+                <div class="details-value">
+                    {!customerAddr}
+                </div>
+
+                <div class="details-value">
+                    {!customerPhone}
+                </div>
+
+                <div class="details-value">
+                    {!customerEmail}
+                </div>
+
+            </td>
+
+
+            <!-- OUTLET / ORDER -->
+            <td class="details-cell">
+
+                <div class="details-heading">
+                    Order Details
+                </div>
+
+                <div class="details-label">
+                    Outlet
+                </div>
+
+                <div class="details-value">
+                    {!outletName}
+                </div>
+
+                <div class="details-label">
+                    Order Number
+                </div>
+
+                <div class="details-value">
+                    {!order.Name}
+                </div>
+
+            </td>
+
+        </tr>
+
+    </table>
+
+
+
+    <!-- =================================================
+         LINE ITEMS
+    ================================================= -->
+
+    <div class="items-title">
+        Invoice Line Items
+    </div>
+
+
+    <table class="items-table">
+
+        <thead>
+
             <tr>
-                <td style="width:48%;">
-                    <div class="plabel">Billed To:</div>
-                    <p style="margin:8px 0 0 0;" class="pline">
-                        <strong style="font-size:12px; color:#2B3A4A;"><apex:outputText value="{!customerName}"/></strong><br/>
-                        <apex:outputText value="{!customerAddr}" rendered="{!customerAddr != null}"/><apex:outputPanel rendered="{!customerAddr != null}"><br/></apex:outputPanel>
-                        <apex:outputText value="{!customerPhone}" rendered="{!customerPhone != null}"/><apex:outputPanel rendered="{!customerPhone != null}"><br/></apex:outputPanel>
-                        <apex:outputText value="{!customerEmail}" rendered="{!customerEmail != null}"/>
-                    </p>
-                </td>
-                <td style="width:4%;">&nbsp;</td>
-                <td style="width:48%;">
-                    <div class="plabel">Ship To (Outlet):</div>
-                    <p style="margin:8px 0 0 0;" class="pline">
-                        <strong style="font-size:12px; color:#2B3A4A;"><apex:outputText value="{!outletName}"/></strong>
-                    </p>
-                </td>
-            </tr>
-        </table>
 
-        <!-- ============ PRODUCT LIST TABLE (BOXED GRID) ============ -->
-        <table class="items-grid">
-            <thead>
+                <th style="width:5%;">
+                    #
+                </th>
+
+                <th style="width:35%;">
+                    PRODUCT
+                </th>
+
+                <th style="width:18%;">
+                    VARIANT
+                </th>
+
+                <th style="width:12%;">
+                    QTY
+                </th>
+
+                <th style="width:15%;">
+                    MRP
+                </th>
+
+                <th style="width:15%;">
+                    AMOUNT
+                </th>
+
+            </tr>
+
+        </thead>
+
+
+        <tbody>
+
+
+            <!-- NO PRODUCTS -->
+            <apex:outputPanel rendered="{!lines.size == 0}"
+                              layout="none">
+
                 <tr>
-                    <th style="width:7%;">No.</th>
-                    <th style="width:45%;">Description</th>
-                    <th style="width:12%;">Quantity</th>
-                    <th class="num" style="width:18%;">Unit Price (INR)</th>
-                    <th class="num" style="width:18%;">Amount (INR)</th>
+
+                    <td colspan="6"
+                        style="text-align:center; padding:15px;">
+
+                        No products found for this invoice.
+
+                    </td>
+
                 </tr>
-            </thead>
-            <tbody>
-                <apex:repeat value="{!lines}" var="ln">
-                    <tr class="{!IF(MOD(ln.rowNo,2)==0,'alt','')}">
-                        <td><apex:outputText value="{!ln.rowNo}"/></td>
-                        <td>
-                            <strong><apex:outputText value="{!ln.productName}"/></strong>
-                            <apex:outputPanel rendered="{!ln.variant != null}"><br/><span class="desc-sub"><apex:outputText value="{!ln.variant}"/></span></apex:outputPanel>
-                            <apex:outputPanel rendered="{!ln.offerName != null}">&nbsp; <span class="offer"><apex:outputText value="{!ln.offerName}"/></span></apex:outputPanel>
-                        </td>
-                        <td><apex:outputText value="{!ln.qty}"/></td>
-                        <td class="num">Rs. <apex:outputText value="{0,number,###,##0.00}"><apex:param value="{!ln.mrp}"/></apex:outputText></td>
-                        <td class="num">Rs. <apex:outputText value="{0,number,###,##0.00}"><apex:param value="{!ln.amount}"/></apex:outputText></td>
-                    </tr>
-                </apex:repeat>
-            </tbody>
-        </table>
 
-        <!-- ============ TOTALS ============ -->
-        <table style="margin-top:12px;">
+            </apex:outputPanel>
+
+
+            <!-- PRODUCTS -->
+            <apex:repeat value="{!lines}"
+                         var="line">
+
+                <tr>
+
+
+                    <!-- NUMBER -->
+                    <td class="center">
+                        {!line.rowNo}
+                    </td>
+
+
+                    <!-- PRODUCT -->
+                    <td>
+
+                        <span class="product-name">
+
+                            {!line.productName}
+
+                        </span>
+
+                    </td>
+
+
+                    <!-- VARIANT -->
+                    <td class="center">
+
+                        {!line.variant}
+
+                    </td>
+
+
+                    <!-- QTY -->
+                    <td class="center">
+
+                        <apex:outputText value="{0,number,##,##0}">
+                            <apex:param value="{!IF(ISNULL(line.qty), 0, line.qty)}" />
+                        </apex:outputText>
+
+                    </td>
+
+
+                    <!-- MRP -->
+                    <td class="right">
+
+                        &#8377;
+                        <apex:outputText value="{0,number,##,##0.00}">
+                            <apex:param value="{!IF(ISNULL(line.mrp), 0, line.mrp)}" />
+                        </apex:outputText>
+
+                    </td>
+
+
+                    <!-- AMOUNT -->
+                    <td class="right">
+
+                        <strong>
+
+                            &#8377;
+                            <apex:outputText value="{0,number,##,##0.00}">
+                                <apex:param value="{!IF(ISNULL(line.amount), 0, line.amount)}" />
+                            </apex:outputText>
+
+                        </strong>
+
+                    </td>
+
+                </tr>
+
+            </apex:repeat>
+
+
+        </tbody>
+
+    </table>
+
+
+    <!-- =================================================
+         OFFER APPLIED (order-level - shown once here
+         instead of repeated on every line item)
+    ================================================= -->
+
+    <apex:outputPanel rendered="{!NOT(ISBLANK(offerName))}"
+                       layout="block">
+
+        <div class="offer-section">
+
+            <div class="offer-heading">
+                Offer Applied
+            </div>
+
+            <div class="offer-value">
+                {!offerName}
+            </div>
+
+        </div>
+
+    </apex:outputPanel>
+
+
+
+    <!-- =================================================
+         TOTALS
+         Same breakdown and same underlying calculation as the
+         Order Console cart summary panel:
+
+           Subtotal -> GST -> Gross Amount
+           -> Offer Discount -> Manual Discount -> Total Discount
+           -> Net Payable
+
+         Sourced from the controller's calculated getters (not
+         directly from order.* fields), since those getters already
+         do the null-handling and rounding.
+    ================================================= -->
+
+    <div class="totals-wrapper">
+
+        <table class="totals-table">
+
             <tr>
-                <td style="width:55%;">&nbsp;</td>
-                <td style="width:45%;">
-                    <table class="tot">
-                        <tr>
-                            <td class="lbl">Subtotal</td>
-                            <td class="num">Rs. <apex:outputText value="{0,number,###,##0.00}"><apex:param value="{!order.TotalMRP__c}"/></apex:outputText></td>
-                        </tr>
-                        <tr>
-                            <td class="lbl">Tax (GST 18%)</td>
-                            <td class="num">Rs. <apex:outputText value="{0,number,###,##0.00}"><apex:param value="{!order.GSTAmount__c}"/></apex:outputText></td>
-                        </tr>
-                        <tr>
-                            <td class="lbl">Discount</td>
-                            <td class="num">- Rs. <apex:outputText value="{0,number,###,##0.00}"><apex:param value="{!order.TotalDiscount__c}"/></apex:outputText></td>
-                        </tr>
-                        <tr>
-                            <td class="due-lbl">Amount Due</td>
-                            <td class="num due-amt">Rs. <apex:outputText value="{0,number,###,##0.00}"><apex:param value="{!order.NetAmount__c}"/></apex:outputText></td>
-                        </tr>
-                    </table>
-                </td>
-            </tr>
-        </table>
 
-        <!-- ============ PAYMENT INFO / NOTES / SIGNATURE ============ -->
-        <table style="margin-top:28px;">
+                <td class="total-label">
+                    Subtotal
+                </td>
+
+                <td class="total-value">
+
+                    &#8377;
+                    <apex:outputText value="{0,number,##,##0.00}">
+                        <apex:param value="{!subtotal}" />
+                    </apex:outputText>
+
+                </td>
+
+            </tr>
+
+
             <tr>
-                <td style="width:58%;">
-                    <div class="foot-h">Payment Info</div>
-                    <table class="pinfo" style="margin-top:6px; width:auto;">
-                        <tr><td class="k">Account Name</td><td class="v">Cambridge Apparels</td></tr>
-                        <tr><td class="k">Payment Status</td><td class="v"><apex:outputText value="{!invoice.PaymentStatus__c}"/></td></tr>
-                        <tr><td class="k">Payment Due</td><td class="v"><apex:outputText value="{0,date,dd MMM yyyy}"><apex:param value="{!invoiceDate}"/></apex:outputText></td></tr>
-                    </table>
 
-                    <div class="foot-h" style="margin-top:16px;">Notes</div>
-                    <p class="note" style="margin:4px 0 0 0;">
-                        Goods once sold are subject to Cambridge Apparels' return and exchange policy.<br/>
-                        Please retain this invoice for returns or exchange.
-                    </p>
+                <td class="total-label">
+                    GST
                 </td>
-                <td style="width:8%;">&nbsp;</td>
-                <td style="width:34%; vertical-align:bottom;">
-                    <div style="height:35px;">&nbsp;</div>
-                    <table><tr><td class="sig-line">&nbsp;</td></tr></table>
-                    <div class="sig-cap">Authorized Signature<br/>For Cambridge Apparels</div>
+
+                <td class="total-value">
+
+                    &#8377;
+                    <apex:outputText value="{0,number,##,##0.00}">
+                        <apex:param value="{!gst}" />
+                    </apex:outputText>
+
                 </td>
+
             </tr>
+
+
+            <tr>
+
+                <td class="total-label">
+                    Gross Amount
+                </td>
+
+                <td class="total-value">
+
+                    &#8377;
+                    <apex:outputText value="{0,number,##,##0.00}">
+                        <apex:param value="{!grossAmount}" />
+                    </apex:outputText>
+
+                </td>
+
+            </tr>
+
+
+            <tr class="totals-divider">
+
+                <td class="total-label">
+                    Offer Discount
+                </td>
+
+                <td class="total-value">
+
+                    - &#8377;
+                    <apex:outputText value="{0,number,##,##0.00}">
+                        <apex:param value="{!offerDiscount}" />
+                    </apex:outputText>
+
+                </td>
+
+            </tr>
+
+
+            <tr>
+
+                <td class="total-label">
+                    Manual Discount
+                </td>
+
+                <td class="total-value">
+
+                    - &#8377;
+                    <apex:outputText value="{0,number,##,##0.00}">
+                        <apex:param value="{!manualDiscount}" />
+                    </apex:outputText>
+
+                </td>
+
+            </tr>
+
+
+            <tr>
+
+                <td class="total-label-strong">
+                    Total Discount
+                </td>
+
+                <td class="total-value">
+
+                    - &#8377;
+                    <apex:outputText value="{0,number,##,##0.00}">
+                        <apex:param value="{!totalDiscount}" />
+                    </apex:outputText>
+
+                </td>
+
+            </tr>
+
+
+            <tr class="grand-total">
+
+                <td>
+                    Net Payable
+                </td>
+
+                <td style="text-align:right;">
+
+                    &#8377;
+                    <apex:outputText value="{0,number,##,##0.00}">
+                        <apex:param value="{!netPayable}" />
+                    </apex:outputText>
+
+                </td>
+
+            </tr>
+
         </table>
 
     </div>
 
-    <!-- ============ FOOTER BAR ============ -->
-    <table class="wrap" style="margin-top:22px;">
-        <tr><td class="foot-bar" style="padding-left:44px; padding-right:44px;">
-            Thank you for shopping with Cambridge Apparels &nbsp;&#183;&nbsp; This is a computer-generated invoice and does not require a signature.
-        </td></tr>
-    </table>
+
+    <!-- =================================================
+         AMOUNT IN WORDS
+    ================================================= -->
+
+    <div class="notes-section">
+        <div class="notes-heading">Amount in Words</div>
+        <div class="notes-text">{!amountInWords}</div>
+    </div>
+
+
+</div>
 
 </apex:outputPanel>
+
 </body>
+
+</html>
+
 </apex:page>

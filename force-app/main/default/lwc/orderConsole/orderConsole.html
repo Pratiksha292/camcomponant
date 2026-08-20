@@ -23,14 +23,6 @@
                     </template>
                     <span class="pos-date-chip slds-m-right_medium">{today}</span>
 
-                    <!-- RAISE DEFECT CASE -->
-                    <lightning-button
-                        label="Raise Defect Case"
-                        icon-name="utility:warning"
-                        variant="destructive-text"
-                        onclick={handleRaiseDefectCase}>
-                    </lightning-button>
-
                     <lightning-button
                         label="Recent Orders"
                         variant="neutral"
@@ -405,17 +397,35 @@
                                 <tbody>
                                     <template for:each={recentOrders} for:item="ord">
                                         <tr key={ord.Id}>
-                                            <td><span class="pos-order-no">{ord.Name}</span></td>
+                                            <td>
+                                                <button
+                                                    type="button"
+                                                    class="pos-order-link"
+                                                    data-id={ord.Id}
+                                                    onclick={handleViewOrderDetail}>
+                                                    {ord.Name}
+                                                </button>
+                                            </td>
                                             <td>{ord.CustomerName}</td>
                                             <td class="font-weight-bold">₹ {ord.TotalAmount}</td>
                                             <td>{ord.CreatedDate}</td>
                                             <td>
-                                                <lightning-button
-                                                    label="Return / Exchange"
-                                                    variant="brand-outline"
-                                                    data-id={ord.Id}
-                                                    onclick={handleReturnExchange}>
-                                                </lightning-button>
+                                                <div class="pos-recent-order-actions">
+                                                    <lightning-button
+                                                        label="Show Invoice"
+                                                        variant="neutral"
+                                                        icon-name="utility:preview"
+                                                        data-id={ord.Id}
+                                                        onclick={handleShowInvoice}>
+                                                    </lightning-button>
+
+                                                    <lightning-button
+                                                        label="Return / Exchange"
+                                                        variant="brand-outline"
+                                                        data-id={ord.Id}
+                                                        onclick={handleReturnExchange}>
+                                                    </lightning-button>
+                                                </div>
                                             </td>
                                         </tr>
                                     </template>
@@ -433,6 +443,207 @@
 
                 <footer class="slds-modal__footer">
                     <lightning-button label="Close" variant="neutral" onclick={handleCloseRecentOrders}></lightning-button>
+                </footer>
+
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+
+    <!-- ORDER DETAIL MODAL (one-page "Salesforce-style" view) -->
+    <template if:true={isOrderDetailOpen}>
+        <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open slds-modal_large" aria-modal="true">
+            <div class="slds-modal__container">
+
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse" title="Close" onclick={handleCloseOrderDetail}>
+                        <lightning-icon icon-name="utility:close" alternative-text="close" variant="inverse" size="small"></lightning-icon>
+                    </button>
+                    <h2 class="slds-modal__title slds-hyphenate">Order Details</h2>
+                </header>
+
+                <div class="slds-modal__content slds-p-around_medium">
+
+                    <template if:true={isLoadingOrderDetail}>
+                        <div class="slds-align_absolute-center slds-p-around_large">
+                            <lightning-spinner alternative-text="Loading Order" size="medium"></lightning-spinner>
+                        </div>
+                    </template>
+
+                    <template if:false={isLoadingOrderDetail}>
+                        <template if:true={orderDetail}>
+
+                            <!-- HEADER STRIP -->
+                            <div class="odetail-header">
+                                <div>
+                                    <div class="odetail-order-name">{orderDetail.orderName}</div>
+                                    <div class="odetail-order-date">Order Date: {orderDetail.orderDate}</div>
+                                </div>
+                                <div>
+                                    <span class="odetail-badge odetail-badge-status">{orderDetail.status}</span>
+                                    <span class="odetail-badge odetail-badge-payment">{orderDetail.paymentStatus}</span>
+                                </div>
+                            </div>
+
+                            <!-- CUSTOMER + OUTLET INFO -->
+                            <div class="odetail-grid">
+
+                                <div class="odetail-panel">
+                                    <div class="odetail-panel-header">Customer</div>
+                                    <div class="odetail-panel-body">
+
+                                        <div class="odetail-field">
+                                            <span class="odetail-field-label">Name</span>
+                                            <span class="odetail-field-value">{orderDetail.customerName}</span>
+                                        </div>
+
+                                        <div class="odetail-field">
+                                            <span class="odetail-field-label">Phone</span>
+                                            <span class="odetail-field-value">{orderDetail.customerPhone}</span>
+                                        </div>
+
+                                        <div class="odetail-field">
+                                            <span class="odetail-field-label">Email</span>
+                                            <span class="odetail-field-value">{orderDetail.customerEmail}</span>
+                                        </div>
+
+                                        <div class="odetail-field">
+                                            <span class="odetail-field-label">Address</span>
+                                            <span class="odetail-field-value">{orderDetail.customerAddress}</span>
+                                        </div>
+
+                                    </div>
+                                </div>
+
+                                <div class="odetail-panel">
+                                    <div class="odetail-panel-header">Order Info</div>
+                                    <div class="odetail-panel-body">
+
+                                        <div class="odetail-field">
+                                            <span class="odetail-field-label">Outlet</span>
+                                            <span class="odetail-field-value">{orderDetail.outletName}</span>
+                                        </div>
+
+                                        <div class="odetail-field">
+                                            <span class="odetail-field-label">Total Quantity</span>
+                                            <span class="odetail-field-value">{orderDetail.totalQuantity}</span>
+                                        </div>
+
+                                        <div class="odetail-field">
+                                            <span class="odetail-field-label">Status</span>
+                                            <span class="odetail-field-value">{orderDetail.status}</span>
+                                        </div>
+
+                                        <div class="odetail-field">
+                                            <span class="odetail-field-label">Payment Status</span>
+                                            <span class="odetail-field-value">{orderDetail.paymentStatus}</span>
+                                        </div>
+
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            <!-- LINE ITEMS -->
+                            <div class="odetail-panel">
+                                <div class="odetail-panel-header">Products ({orderDetail.lines.length})</div>
+                                <div class="odetail-panel-body slds-p-around_none">
+
+                                    <template if:true={hasOrderDetailLines}>
+                                        <table class="slds-table slds-table_cell-buffer slds-table_bordered odetail-lines-table">
+                                            <thead>
+                                                <tr class="slds-line-height_reset">
+                                                    <th scope="col"><div class="slds-truncate">Product</div></th>
+                                                    <th scope="col"><div class="slds-truncate">Variant</div></th>
+                                                    <th scope="col"><div class="slds-truncate">Qty</div></th>
+                                                    <th scope="col"><div class="slds-truncate">Unit Price</div></th>
+                                                    <th scope="col"><div class="slds-truncate">Amount</div></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <template for:each={orderDetail.lines} for:item="line" for:index="idx">
+                                                    <tr key={line.id}>
+                                                        <td>{line.productName}</td>
+                                                        <td>{line.variantName}</td>
+                                                        <td>{line.quantity}</td>
+                                                        <td>₹ {line.unitPrice}</td>
+                                                        <td class="font-weight-bold">₹ {line.amount}</td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </template>
+
+                                    <template if:false={hasOrderDetailLines}>
+                                        <div class="slds-text-align_center slds-p-around_medium slds-text-color_weak">
+                                            No products found for this order.
+                                        </div>
+                                    </template>
+
+                                </div>
+                            </div>
+
+                            <!-- SUMMARY -->
+                            <div class="odetail-summary">
+
+                                <div class="summaryRow">
+                                    <span>Total MRP</span>
+                                    <span class="summaryVal">₹ {orderDetail.totalMRP}</span>
+                                </div>
+
+                                <div class="summaryRow">
+                                    <span>Discount</span>
+                                    <span class="summaryVal">- ₹ {orderDetail.totalDiscount}</span>
+                                </div>
+
+                                <div class="summaryRow">
+                                    <span>Taxable Amount</span>
+                                    <span class="summaryVal">₹ {orderDetail.taxableAmount}</span>
+                                </div>
+
+                                <div class="summaryRow">
+                                    <span>GST</span>
+                                    <span class="summaryVal">₹ {orderDetail.gstAmount}</span>
+                                </div>
+
+                                <hr class="summaryDivider" />
+
+                                <div class="summaryRow grandTotal">
+                                    <span class="summaryLabel">Net Amount</span>
+                                    <span class="summaryVal">₹ {orderDetail.netAmount}</span>
+                                </div>
+
+                            </div>
+
+                        </template>
+                    </template>
+
+                </div>
+
+                <footer class="slds-modal__footer">
+                    <lightning-button
+                        label="Show Invoice"
+                        variant="neutral"
+                        icon-name="utility:preview"
+                        data-id={orderDetail.orderId}
+                        onclick={handleShowInvoice}>
+                    </lightning-button>
+
+                    <lightning-button
+                        label="Return / Exchange"
+                        variant="brand-outline"
+                        data-id={orderDetail.orderId}
+                        onclick={handleReturnExchange}
+                        class="slds-m-left_x-small">
+                    </lightning-button>
+
+                    <lightning-button
+                        label="Close"
+                        variant="neutral"
+                        onclick={handleCloseOrderDetail}
+                        class="slds-m-left_x-small">
+                    </lightning-button>
                 </footer>
 
             </div>

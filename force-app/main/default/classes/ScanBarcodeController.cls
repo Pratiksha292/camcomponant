@@ -5,7 +5,13 @@ public with sharing class scanBarcodeController {
     FIND PRODUCT BY BARCODE
     =====================================================
     */
-    @AuraEnabled(cacheable=true)
+    // Not cacheable: this is a live barcode scan, and cacheable=true caches
+    // the result client-side per exact (outletId, barcode) pair. If this
+    // barcode was ever scanned before the variant was linked to this
+    // outlet's inventory (or before Barcode__c was populated), the phone
+    // would keep serving that stale "not found" result even after the data
+    // is corrected — same trap as the customer search cacheable fix earlier.
+    @AuraEnabled(cacheable=false)
     public static ScanBarcodeWrapper findProductByBarcode(
         Id outletId,
         String barcode

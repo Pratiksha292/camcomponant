@@ -139,7 +139,7 @@
 
                                     <div
                                         key={line.id}
-                                        class="returnLine">
+                                        class={line.returnRowClass}>
 
                                         <!-- PRODUCT -->
 
@@ -165,6 +165,10 @@
 
                                             </div>
 
+                                            <div class="returnStatusBadge">
+                                                {line.statusLabel}
+                                            </div>
+
                                         </div>
 
 
@@ -180,6 +184,7 @@
                                                 value={line.returnQuantity}
                                                 data-id={line.id}
                                                 data-field="returnQuantity"
+                                                disabled={line.isAlreadyReturned}
                                                 onchange={handleQuantityChange}>
                                             </lightning-input>
 
@@ -197,8 +202,48 @@
                                                 value={line.reason}
                                                 data-id={line.id}
                                                 data-field="reason"
+                                                disabled={line.isAlreadyReturned}
                                                 onchange={handleReasonChange}>
                                             </lightning-input>
+
+                                        </div>
+
+
+                                        <!-- DEFECTIVE -->
+
+                                        <div class="returnDefective">
+
+                                            <lightning-input
+                                                type="checkbox"
+                                                label="Defective"
+                                                checked={line.isDefective}
+                                                data-id={line.id}
+                                                disabled={line.isAlreadyReturned}
+                                                onchange={handleDefectiveChange}>
+                                            </lightning-input>
+
+
+                                            <!-- DEFECT TYPE -->
+
+                                            <template if:true={line.isDefective}>
+
+                                                <div class="returnDefectType slds-m-top_x-small">
+
+                                                    <lightning-combobox
+                                                        label="Defect Type"
+                                                        placeholder="Select defect type"
+                                                        options={defectTypeOptions}
+                                                        value={line.defectType}
+                                                        data-id={line.id}
+                                                        data-field="defectType"
+                                                        required
+                                                        disabled={line.isAlreadyReturned}
+                                                        onchange={handleReturnDefectTypeChange}>
+                                                    </lightning-combobox>
+
+                                                </div>
+
+                                            </template>
 
                                         </div>
 
@@ -320,7 +365,7 @@
 
                                         <div
                                             key={line.id}
-                                            class="exchangeProductRow">
+                                            class={line.exchangeRowClass}>
 
                                             <!-- PRODUCT INFO -->
 
@@ -346,6 +391,10 @@
 
                                                 </div>
 
+                                                <div class="returnStatusBadge">
+                                                    {line.statusLabel}
+                                                </div>
+
                                             </div>
 
 
@@ -357,6 +406,7 @@
                                                     label="Select"
                                                     variant={line.exchangeButtonVariant}
                                                     data-id={line.id}
+                                                    disabled={line.isAlreadyReturned}
                                                     onclick={handleExchangeOldProductChange}>
                                                 </lightning-button>
 
@@ -395,6 +445,37 @@
 
                                                 Unit Price:
                                                 ₹ {exchangeOldPrice}
+
+                                            </div>
+
+                                            <div class="slds-m-top_small">
+
+                                                <lightning-input
+                                                    type="checkbox"
+                                                    label="Defective (do not restock this item)"
+                                                    checked={exchangeIsDefective}
+                                                    onchange={handleExchangeDefectiveChange}>
+                                                </lightning-input>
+
+
+                                                <!-- DEFECT TYPE -->
+
+                                                <template if:true={exchangeIsDefective}>
+
+                                                    <div class="returnDefectType slds-m-top_x-small">
+
+                                                        <lightning-combobox
+                                                            label="Defect Type"
+                                                            placeholder="Select defect type"
+                                                            options={defectTypeOptions}
+                                                            value={exchangeDefectType}
+                                                            required
+                                                            onchange={handleExchangeDefectTypeChange}>
+                                                        </lightning-combobox>
+
+                                                    </div>
+
+                                                </template>
 
                                             </div>
 

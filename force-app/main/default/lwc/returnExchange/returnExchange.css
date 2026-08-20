@@ -1,8 +1,53 @@
 .returnLine {
     display: grid;
-    grid-template-columns: 2fr 1fr 2fr;
+    grid-template-columns: 2fr 1fr 1fr 1fr;
     gap: 1rem;
     align-items: end;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    border: 1px solid #d8dde6;
+    border-radius: 0.5rem;
+    background: #ffffff;
+}
+
+/* Not yet returned/exchanged - available */
+.notReturned {
+    background: #f2fbf3;
+    border-color: #7fd49a;
+}
+
+/* Already returned/exchanged - locked out */
+.alreadyReturned {
+    background: #fdf1f1;
+    border-color: #f2a29c;
+    opacity: 0.85;
+}
+
+.returnStatusBadge {
+    display: inline-block;
+    margin-top: 0.5rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 0.75rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.notReturned .returnStatusBadge {
+    background: #4bca81;
+    color: #06210f;
+}
+
+.alreadyReturned .returnStatusBadge {
+    background: #f2a29c;
+    color: #4b0d0a;
+}
+
+.exchangeProductRow {
+    display: grid;
+    grid-template-columns: 3fr 1fr;
+    gap: 1rem;
+    align-items: center;
     padding: 1rem;
     margin-bottom: 0.75rem;
     border: 1px solid #d8dde6;
@@ -27,9 +72,17 @@
     color: #706e6b;
 }
 
+.returnDefectType {
+    max-width: 260px;
+}
+
 @media (max-width: 768px) {
 
     .returnLine {
+        grid-template-columns: 1fr;
+    }
+
+    .exchangeProductRow {
         grid-template-columns: 1fr;
     }
 

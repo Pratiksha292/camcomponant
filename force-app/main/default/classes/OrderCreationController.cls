@@ -6,7 +6,7 @@ public without sharing class OrderCreationController {
     =====================================================
     */
     @AuraEnabled
-    public static String createOrder(String jsonPayload) {
+    public static OrderCreationResult createOrder(String jsonPayload) {
         try {
             if (String.isBlank(jsonPayload)) {
                 throw new AuraHandledException('Order payload is empty.');
@@ -99,7 +99,30 @@ public without sharing class OrderCreationController {
                 insert lineItems;
             }
 
-            return orderRecord.Id;
+            // OrderLineItemTrigger (after insert, on Order_Line_Item__c) creates the
+            // POC_Invoice__c synchronously in this same transaction, so it already
+            // exists by the time we get here. Look it up so the LWC can link
+            // straight to the invoice PDF instead of the order.
+            Id orderRecordId = (Id) orderRecord.get('Id');
+            Id invoiceId = null;
+
+            List<POC_Invoice__c> invoices = [
+                SELECT Id
+                FROM POC_Invoice__c
+                WHERE Order__c = :orderRecordId
+                ORDER BY CreatedDate DESC
+                LIMIT 1
+            ];
+
+            if (!invoices.isEmpty()) {
+                invoiceId = invoices[0].Id;
+            }
+
+            OrderCreationResult result = new OrderCreationResult();
+            result.orderId = orderRecordId;
+            result.invoiceId = invoiceId;
+
+            return result;
 
         } catch (AuraHandledException e) {
             throw e;
@@ -113,6 +136,11 @@ public without sharing class OrderCreationController {
     ORDER WRAPPER CLASSES
     =====================================================
     */
+    public class OrderCreationResult {
+        @AuraEnabled public Id orderId { get; set; }
+        @AuraEnabled public Id invoiceId { get; set; }
+    }
+
     public class OrderRequest {
         @AuraEnabled public Id customerId { get; set; }
         @AuraEnabled public Id outletId { get; set; }

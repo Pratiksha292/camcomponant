@@ -2,6 +2,7 @@ import { LightningElement, api, track } from 'lwc';
 import getOrderLines from '@salesforce/apex/ReturnExchangeController.getOrderLines';
 import processReturn from '@salesforce/apex/ReturnExchangeController.processReturn';
 import processExchange from '@salesforce/apex/ReturnExchangeController.processExchange';
+import getDefectTypeOptions from '@salesforce/apex/ReturnExchangeController.getDefectTypeOptions';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
 
@@ -51,6 +52,14 @@ export default class ReturnExchange extends LightningElement {
 
     exchangePaymentLabel = '';
 
+    // Defect flag for the ORIGINAL product coming back in an exchange -
+    // when true, that item is not restocked.
+    @track exchangeIsDefective = false;
+
+    // Defect type for the ORIGINAL product, required when
+    // exchangeIsDefective is true.
+    @track exchangeDefectType = '';
+
 
     // =========================================================
     // LIFECYCLE
@@ -61,6 +70,8 @@ export default class ReturnExchange extends LightningElement {
         if (this.orderId) {
             this.loadOrderLines();
         }
+
+        this.loadDefectTypeOptions();
 
     }
 
@@ -83,13 +94,38 @@ export default class ReturnExchange extends LightningElement {
     .then(result => {
         this.returnOrderLines = (result || []).map(line => {
             const lineId = String(line.id || line.Id);
+            const isAlreadyReturned = !!line.isAlreadyReturned;
+            // Tells "Already Returned" apart from "Already Exchanged" -
+            // falls back to "Returned" wording if the type ever comes back
+            // blank so the badge still makes sense.
+            const processedType =
+                line.alreadyProcessedType === 'Exchange'
+                    ? 'Exchanged'
+                    : 'Returned';
             return {
                 ...line,
                 id: lineId,
                 returnQuantity: 0,
                 reason: '',
+                isDefective: false,
+                defectType: '',
                 isSelected: false,
-                exchangeButtonVariant: 'brand-outline'
+                exchangeButtonVariant: 'brand-outline',
+                isAlreadyReturned: isAlreadyReturned,
+                // Drives the row highlight: light red once returned/
+                // exchanged, light green while still available. Two
+                // variants since the Return list and the Exchange
+                // "select original product" list use different base
+                // layouts.
+                returnRowClass: isAlreadyReturned
+                    ? 'returnLine alreadyReturned'
+                    : 'returnLine notReturned',
+                exchangeRowClass: isAlreadyReturned
+                    ? 'exchangeProductRow alreadyReturned'
+                    : 'exchangeProductRow notReturned',
+                statusLabel: isAlreadyReturned
+                    ? `Already ${processedType}`
+                    : 'Available to Return'
             };
         });
 
@@ -145,6 +181,8 @@ export default class ReturnExchange extends LightningElement {
     this.exchangeDifference = 0;
     this.exchangePaymentType = '';
     this.exchangePaymentLabel = '';
+    this.exchangeIsDefective = false;
+    this.exchangeDefectType = '';
 }
 
 
@@ -285,6 +323,140 @@ export default class ReturnExchange extends LightningElement {
 
 
                 return line;
+
+            });
+
+    }
+
+
+    // =========================================================
+    // RETURN DEFECTIVE CHECKBOX CHANGE
+    // =========================================================
+
+    handleDefectiveChange(event) {
+
+        const lineId = String(
+
+            event.target.dataset.id ||
+
+            event.currentTarget?.dataset?.id ||
+
+            ''
+
+        );
+
+
+        const isDefective =
+            !!event.target.checked;
+
+
+        this.returnOrderLines =
+            this.returnOrderLines.map(line => {
+
+                if (String(line.id) === lineId) {
+
+                    return {
+
+                        ...line,
+
+                        isDefective: isDefective,
+
+                        // Unchecking Defective clears whatever defect
+                        // type was picked so a stale value can't sneak
+                        // into the payload.
+                        defectType: isDefective
+                            ? line.defectType
+                            : ''
+
+                    };
+
+                }
+
+
+                return line;
+
+            });
+
+    }
+
+
+    // =========================================================
+    // RETURN DEFECT TYPE CHANGE
+    // =========================================================
+
+    handleReturnDefectTypeChange(event) {
+
+        const lineId = String(
+
+            event.target.dataset.id ||
+
+            event.currentTarget?.dataset?.id ||
+
+            ''
+
+        );
+
+
+        const defectType =
+            event.detail?.value !== undefined
+                ? event.detail.value
+                : event.target.value;
+
+
+        this.returnOrderLines =
+            this.returnOrderLines.map(line => {
+
+                if (String(line.id) === lineId) {
+
+                    return {
+
+                        ...line,
+
+                        defectType: defectType || ''
+
+                    };
+
+                }
+
+
+                return line;
+
+            });
+
+    }
+
+
+    // =========================================================
+    // DEFECT TYPE OPTIONS
+    // =========================================================
+    // Loaded straight from the Defect_Type__c picklist on
+    // Defect_Case__c (see loadDefectTypeOptions) so the dropdown
+    // always matches whatever values are actually configured in
+    // this org - it's a restricted picklist, so sending a value
+    // that isn't in this list fails the insert server-side.
+
+    @track defectTypeOptions = [];
+
+    loadDefectTypeOptions() {
+
+        getDefectTypeOptions()
+            .then(result => {
+
+                this.defectTypeOptions = result || [];
+
+            })
+            .catch(error => {
+
+                console.error(
+                    'Error loading defect type options:',
+                    error
+                );
+
+                this.showToast(
+                    'Error',
+                    this.getErrorMessage(error),
+                    'error'
+                );
 
             });
 
@@ -463,6 +635,51 @@ export default class ReturnExchange extends LightningElement {
 
 
         // -----------------------------------------------------
+        // Synchronize defect type inputs
+        // -----------------------------------------------------
+
+        const defectTypeInputs =
+            this.template.querySelectorAll(
+                'lightning-combobox[data-field="defectType"]'
+            );
+
+
+        defectTypeInputs.forEach(input => {
+
+            const lineId =
+                String(
+                    input.dataset.id || ''
+                );
+
+
+            const value =
+                input.value || '';
+
+
+            if (!lineId) {
+                return;
+            }
+
+
+            const lineItem =
+                this.returnOrderLines.find(
+                    line =>
+                        String(line.id) ===
+                        lineId
+                );
+
+
+            if (lineItem) {
+
+                lineItem.defectType =
+                    String(value).trim();
+
+            }
+
+        });
+
+
+        // -----------------------------------------------------
         // Validate IDs
         // -----------------------------------------------------
 
@@ -514,7 +731,8 @@ export default class ReturnExchange extends LightningElement {
                 line =>
                     Number(
                         line.returnQuantity
-                    ) > 0
+                    ) > 0 &&
+                    !line.isAlreadyReturned
             );
 
 
@@ -595,6 +813,32 @@ export default class ReturnExchange extends LightningElement {
 
 
         // -----------------------------------------------------
+        // Validate defect type on defective lines
+        // -----------------------------------------------------
+
+        for (
+            const line of selectedLines
+        ) {
+
+            if (
+                line.isDefective &&
+                !line.defectType
+            ) {
+
+                this.showToast(
+                    'Defect Type Required',
+                    `${line.productName}: please select a defect type since it is marked defective.`,
+                    'error'
+                );
+
+                return;
+
+            }
+
+        }
+
+
+        // -----------------------------------------------------
         // Build Apex input
         // -----------------------------------------------------
 
@@ -616,6 +860,14 @@ export default class ReturnExchange extends LightningElement {
                         reason:
                             line.reason
                                 ? line.reason.trim()
+                                : '',
+
+                        isDefective:
+                            !!line.isDefective,
+
+                        defectType:
+                            line.isDefective
+                                ? line.defectType.trim()
                                 : ''
 
                     };
@@ -765,6 +1017,17 @@ export default class ReturnExchange extends LightningElement {
         return;
     }
 
+    if (selectedLine.isAlreadyReturned) {
+
+        this.showToast(
+            'Already Returned',
+            'This product has already been returned or exchanged and cannot be exchanged again.',
+            'warning'
+        );
+
+        return;
+    }
+
     /*
      * IMPORTANT
      * Store the actual Order Line Item Id.
@@ -805,6 +1068,10 @@ export default class ReturnExchange extends LightningElement {
     this.exchangePaymentType = '';
 
     this.exchangePaymentLabel = '';
+
+    this.exchangeIsDefective = false;
+
+    this.exchangeDefectType = '';
 
     console.log(
         '========== ORIGINAL PRODUCT SELECTED =========='
@@ -1127,6 +1394,41 @@ export default class ReturnExchange extends LightningElement {
     );
 }
 
+    // =========================================================
+    // EXCHANGE DEFECTIVE CHECKBOX CHANGE
+    // =========================================================
+
+    handleExchangeDefectiveChange(event) {
+
+        this.exchangeIsDefective =
+            !!event.target.checked;
+
+        // Unchecking Defective clears whatever defect type was picked
+        // so a stale value can't sneak into the payload.
+        if (!this.exchangeIsDefective) {
+            this.exchangeDefectType = '';
+        }
+
+    }
+
+
+    // =========================================================
+    // EXCHANGE DEFECT TYPE CHANGE
+    // =========================================================
+
+    handleExchangeDefectTypeChange(event) {
+
+        const value =
+            event.detail?.value !== undefined
+                ? event.detail.value
+                : event.target.value;
+
+        this.exchangeDefectType =
+            value || '';
+
+    }
+
+
     handleProcessExchange() {
 
     console.log(
@@ -1392,6 +1694,26 @@ export default class ReturnExchange extends LightningElement {
 
     /*
      * =========================================================
+     * VALIDATE DEFECT TYPE
+     * =========================================================
+     */
+
+    if (
+        this.exchangeIsDefective &&
+        !this.exchangeDefectType
+    ) {
+
+        this.showToast(
+            'Defect Type Required',
+            'Please select a defect type since the original product is marked defective.',
+            'error'
+        );
+
+        return;
+    }
+
+    /*
+     * =========================================================
      * FINAL PAYLOAD
      * =========================================================
      */
@@ -1420,7 +1742,15 @@ export default class ReturnExchange extends LightningElement {
             replacementVariantId,
 
         quantity:
-            quantity
+            quantity,
+
+        isDefective:
+            !!this.exchangeIsDefective,
+
+        defectType:
+            this.exchangeIsDefective
+                ? this.exchangeDefectType.trim()
+                : ''
     };
 
     console.log(
@@ -1694,6 +2024,12 @@ export default class ReturnExchange extends LightningElement {
             '';
 
         this.exchangePaymentLabel =
+            '';
+
+        this.exchangeIsDefective =
+            false;
+
+        this.exchangeDefectType =
             '';
 
 

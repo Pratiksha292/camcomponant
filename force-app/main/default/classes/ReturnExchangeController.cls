@@ -1,6 +1,41 @@
 public with sharing class ReturnExchangeController {
 
     // ============================================================
+    // WRAPPER FOR PICKLIST OPTIONS (label/value for lightning-combobox)
+    // ============================================================
+    public class PicklistOption {
+        @AuraEnabled public String label { get; set; }
+        @AuraEnabled public String value { get; set; }
+    }
+
+    // ============================================================
+    // GET DEFECT TYPE OPTIONS
+    // ============================================================
+    // Reads the ACTIVE values straight off the Defect_Type__c picklist
+    // on Defect_Case__c, so the UI dropdown can never drift out of sync
+    // with whatever values are actually configured in this org (it's a
+    // restricted picklist - sending a value that isn't in this list
+    // will fail the insert).
+    @AuraEnabled(cacheable=true)
+    public static List<PicklistOption> getDefectTypeOptions() {
+        List<PicklistOption> options = new List<PicklistOption>();
+
+        Schema.DescribeFieldResult fieldResult =
+            Defect_Case__c.Defect_Type__c.getDescribe();
+
+        for (Schema.PicklistEntry entry : fieldResult.getPicklistValues()) {
+            if (entry.isActive()) {
+                PicklistOption opt = new PicklistOption();
+                opt.label = entry.getLabel();
+                opt.value = entry.getValue();
+                options.add(opt);
+            }
+        }
+
+        return options;
+    }
+
+    // ============================================================
     // WRAPPER FOR ORDER LINES
     // ============================================================
     public class ReturnOrderLineWrapper {
@@ -17,6 +52,14 @@ public with sharing class ReturnExchangeController {
         @AuraEnabled public Decimal unitPrice { get; set; }
         @AuraEnabled public String reason { get; set; }
         @AuraEnabled public Id outletInventoryLineItemId { get; set; }
+        // True when this order line already has a Return_Exchange_Line_Item__c
+        // against it (via a prior Return or Exchange) - a line can only be
+        // returned/exchanged once, ever.
+        @AuraEnabled public Boolean isAlreadyReturned { get; set; }
+        // 'Return' or 'Exchange' - which one actually happened on this line
+        // (only meaningful when isAlreadyReturned is true). Lets the UI show
+        // "Already Returned" vs "Already Exchanged" instead of one generic label.
+        @AuraEnabled public String alreadyProcessedType { get; set; }
     }
 
     // ============================================================
@@ -26,6 +69,12 @@ public with sharing class ReturnExchangeController {
         @AuraEnabled public Id orderLineItemId { get; set; }
         @AuraEnabled public Decimal quantity { get; set; }
         @AuraEnabled public String reason { get; set; }
+        // When true, this product is defective - inventory is NOT
+        // restocked for this line.
+        @AuraEnabled public Boolean isDefective { get; set; }
+        // Defect type selected by the user when isDefective is true.
+        // Required when isDefective is true - used to create a Defect_Case__c.
+        @AuraEnabled public String defectType { get; set; }
     }
 
     // ============================================================
@@ -61,6 +110,33 @@ public with sharing class ReturnExchangeController {
                 ORDER BY CreatedDate ASC
             ];
 
+            // A line can only ever be returned/exchanged once. Find every
+            // order line here that already has a Return_Exchange_Line_Item__c
+            // against it (created by either a prior Return or a prior
+            // Exchange), so the UI can lock those lines out.
+            Set<Id> lineIds = new Set<Id>();
+            for (Order_Line_Item__c line : lines) {
+                lineIds.add(line.Id);
+            }
+
+            Set<Id> alreadyReturnedLineIds = new Set<Id>();
+            Map<Id, String> transactionTypeByLineId = new Map<Id, String>();
+            if (!lineIds.isEmpty()) {
+                for (Return_Exchange_Line_Item__c existing : [
+                    SELECT Order_Line_Item__c, Return_Transaction__r.Transaction_Type__c
+                    FROM Return_Exchange_Line_Item__c
+                    WHERE Order_Line_Item__c IN :lineIds
+                ]) {
+                    alreadyReturnedLineIds.add(existing.Order_Line_Item__c);
+                    transactionTypeByLineId.put(
+                        existing.Order_Line_Item__c,
+                        existing.Return_Transaction__r != null
+                            ? existing.Return_Transaction__r.Transaction_Type__c
+                            : null
+                    );
+                }
+            }
+
             for (Order_Line_Item__c line : lines) {
                 ReturnOrderLineWrapper row = new ReturnOrderLineWrapper();
 
@@ -76,10 +152,15 @@ public with sharing class ReturnExchangeController {
                 row.size = line.Product_Varient__r != null ? line.Product_Varient__r.Size__c : '';
                 row.colour = line.Product_Varient__r != null ? line.Product_Varient__r.Colour__c : '';
 
-                // Quantity
+                // Already returned / exchanged?
+                row.isAlreadyReturned = alreadyReturnedLineIds.contains(line.Id);
+                row.alreadyProcessedType = transactionTypeByLineId.get(line.Id);
+
+                // Quantity - once a line has been returned/exchanged, it can
+                // never be returned again, so max drops to 0.
                 Decimal purchasedQuantity = line.Quantity__c != null ? line.Quantity__c : 0;
                 row.originalQuantity = purchasedQuantity;
-                row.maxReturnQuantity = purchasedQuantity;
+                row.maxReturnQuantity = row.isAlreadyReturned ? 0 : purchasedQuantity;
                 row.returnQuantity = 0;
 
                 // Price
@@ -112,6 +193,7 @@ public static Id processReturn(
     Id outletId,
     List<ReturnLineInput> returnLines
 ) {
+    try {
     if (orderId == null) {
         throw new AuraHandledException('Order Id is required.');
     }
@@ -148,6 +230,18 @@ public static Id processReturn(
         FROM Order_Line_Item__c
         WHERE Id IN :orderLineIds
     ]);
+
+    // Server-side guard: a line can only be returned/exchanged once, ever.
+    // Re-check here (not just client-side) in case two return attempts
+    // race, or the client sent stale data.
+    List<Return_Exchange_Line_Item__c> priorReturnsForTheseLines = [
+        SELECT Order_Line_Item__c
+        FROM Return_Exchange_Line_Item__c
+        WHERE Order_Line_Item__c IN :orderLineIds
+    ];
+    if (!priorReturnsForTheseLines.isEmpty()) {
+        throw new AuraHandledException('One or more selected products have already been returned or exchanged and cannot be returned again.');
+    }
 
     Decimal totalRefund = 0;
     for (ReturnLineInput line : validLines) {
@@ -234,6 +328,12 @@ public static Id processReturn(
 
         Map<Id, Decimal> returnedQtyByInventory = new Map<Id, Decimal>();
         for (ReturnLineInput line : validLines) {
+            // Defective items are not restocked - they don't go back into
+            // sellable inventory, they just leave the customer's hands.
+            if (line.isDefective == true) {
+                continue;
+            }
+
             Id lineIdKey = (Id) line.orderLineItemId;
             Order_Line_Item__c originalLine = orderLineMap.get(lineIdKey);
             if (originalLine == null || originalLine.Outlet_Inventory_Line_Item__c == null) {
@@ -254,7 +354,51 @@ public static Id processReturn(
         update inventoryList;
     }
 
+    // Create a Defect_Case__c for every line the user flagged as
+    // defective, using the order/customer/outlet/product context of
+    // this same transaction - no separate screen needed.
+    List<Defect_Case__c> defectCases = new List<Defect_Case__c>();
+    for (ReturnLineInput line : validLines) {
+        if (line.isDefective != true) {
+            continue;
+        }
+        if (String.isBlank(line.defectType)) {
+            throw new AuraHandledException('Defect Type is required for products marked as defective.');
+        }
+
+        Id lineIdKey = (Id) line.orderLineItemId;
+        Order_Line_Item__c originalLine = orderLineMap.get(lineIdKey);
+        if (originalLine == null) {
+            continue;
+        }
+
+        Defect_Case__c defectCase = new Defect_Case__c();
+        defectCase.Customer__c = (Id) customerId;
+        defectCase.Order__c = (Id) orderId;
+        defectCase.Outlet__c = (Id) outletId;
+        defectCase.Product__c = originalLine.Product__c;
+        defectCase.Defect_Type__c = line.defectType;
+        defectCase.Quantity__c = line.quantity;
+        defectCase.Reported_Date__c = Date.today();
+        defectCases.add(defectCase);
+    }
+
+    if (!defectCases.isEmpty()) {
+        insert defectCases;
+    }
+
     return returnTransaction.Id;
+
+    } catch (AuraHandledException ahe) {
+        // Already a clean, user-facing message - just let it through.
+        throw ahe;
+    } catch (Exception e) {
+        // Surface the REAL Apex error (DML error, picklist error,
+        // validation rule, etc.) instead of a generic "unexpected
+        // error occurred" with no detail.
+        System.debug(LoggingLevel.ERROR, 'processReturn failed: ' + e.getMessage() + '\n' + e.getStackTraceString());
+        throw new AuraHandledException('Error processing return: ' + e.getMessage());
+    }
 }
 
     // ============================================================
@@ -269,8 +413,11 @@ public static Id processReturn(
         Id replacementInventoryId,
         Id replacementProductId,
         Id replacementVariantId,
-        Decimal quantity
+        Decimal quantity,
+        Boolean isDefective,
+        String defectType
     ) {
+        try {
         if (orderId == null) {
             throw new AuraHandledException('Order Id is required.');
         }
@@ -294,6 +441,19 @@ public static Id processReturn(
         }
         if (quantity == null || quantity <= 0) {
             throw new AuraHandledException('Exchange quantity must be greater than zero.');
+        }
+        if (isDefective == true && String.isBlank(defectType)) {
+            throw new AuraHandledException('Defect Type is required for products marked as defective.');
+        }
+
+        // Server-side guard: a line can only be returned/exchanged once, ever.
+        List<Return_Exchange_Line_Item__c> priorReturnsForThisLine = [
+            SELECT Id
+            FROM Return_Exchange_Line_Item__c
+            WHERE Order_Line_Item__c = :originalOrderLineId
+        ];
+        if (!priorReturnsForThisLine.isEmpty()) {
+            throw new AuraHandledException('This product has already been returned or exchanged and cannot be exchanged again.');
         }
 
         Order_Line_Item__c originalLine = [
@@ -378,7 +538,9 @@ public static Id processReturn(
         originalReturnLine.Reason__c = 'Exchange - Original Product';
         insert originalReturnLine;
 
-        if (originalLine.Outlet_Inventory_Line_Item__c != null) {
+        // Defective items are not restocked - they don't go back into
+        // sellable inventory, they just leave the customer's hands.
+        if (isDefective != true && originalLine.Outlet_Inventory_Line_Item__c != null) {
             Outlet_Inventory_Line_Item__c oldInventory = [
                 SELECT Id, Quantity__c
                 FROM Outlet_Inventory_Line_Item__c
@@ -404,6 +566,31 @@ public static Id processReturn(
         replacementLine.Reason__c = 'Exchange - Replacement Product';
         insert replacementLine;
 
+        // Same as Return: if the original product coming back was flagged
+        // defective, raise its Defect_Case__c right here using the order/
+        // customer/outlet/product context already on hand.
+        if (isDefective == true) {
+            Defect_Case__c defectCase = new Defect_Case__c();
+            defectCase.Customer__c = customerId;
+            defectCase.Order__c = orderId;
+            defectCase.Outlet__c = outletId;
+            defectCase.Product__c = originalLine.Product__c;
+            defectCase.Defect_Type__c = defectType;
+            defectCase.Quantity__c = quantity;
+            defectCase.Reported_Date__c = Date.today();
+            insert defectCase;
+        }
+
         return exchangeTransaction.Id;
+
+        } catch (AuraHandledException ahe) {
+            // Already a clean, user-facing message - just let it through.
+            throw ahe;
+        } catch (Exception e) {
+            // Surface the REAL Apex error instead of a generic
+            // "unexpected error occurred" with no detail.
+            System.debug(LoggingLevel.ERROR, 'processExchange failed: ' + e.getMessage() + '\n' + e.getStackTraceString());
+            throw new AuraHandledException('Error processing exchange: ' + e.getMessage());
+        }
     }
 }
