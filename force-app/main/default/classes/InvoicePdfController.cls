@@ -85,14 +85,6 @@ public without sharing class InvoicePdfController {
 
     /*
      * Total Discount
-     *
-     * Normally this is already stored on Order_POC__c. But if that
-     * rollup is 0/blank while a real offer is still linked via
-     * order.Offer__c (a data gap somewhere upstream in order
-     * creation), falling back to the stored value alone would make
-     * the invoice show no discount at all despite a real offer being
-     * applied. So: trust whichever is larger, the stored total or
-     * the offer discount we can independently compute below.
      */
     public Decimal totalDiscount {
         get {
@@ -122,13 +114,9 @@ public without sharing class InvoicePdfController {
     // OFFER (cached lookup)
     // =========================================================
 
-    // offerDiscount, manualDiscount, and offerName all need the same
-    // POC_Offer__c record - fetch it once and reuse it instead of
-    // running the same SOQL query on every getter access (a getter
-    // referenced more than once per page render, as these are here,
-    // means an inline query re-runs every single time).
     private POC_Offer__c cachedOffer;
     private Boolean offerLoaded = false;
+
 
     private POC_Offer__c getAppliedOfferRecord() {
 
@@ -137,17 +125,6 @@ public without sharing class InvoicePdfController {
         }
 
         offerLoaded = true;
-
-        /*
-         * IMPORTANT:
-         *
-         * Order_POC__c does NOT have a field called
-         * POC_Offer__c.
-         *
-         * The offer lookup field is Offer__c.
-         *
-         * POC_Offer__c is the OBJECT, not the field.
-         */
 
         if (order == null || order.Offer__c == null) {
             return null;
@@ -171,15 +148,12 @@ public without sharing class InvoicePdfController {
                 LIMIT 1
             ];
 
-            cachedOffer = offers.isEmpty() ? null : offers[0];
+            cachedOffer =
+                offers.isEmpty()
+                    ? null
+                    : offers[0];
 
         } catch (Exception e) {
-
-            /*
-             * If the offer cannot be loaded, keep it as null.
-             * Total Discount is still available from Order_POC__c,
-             * so the invoice totals stay correct either way.
-             */
 
             cachedOffer = null;
         }
@@ -189,7 +163,7 @@ public without sharing class InvoicePdfController {
 
 
     // =========================================================
-    // OFFER NAME (for the "Offer Applied" section on the page)
+    // OFFER NAME
     // =========================================================
 
     public String offerName {
@@ -220,16 +194,6 @@ public without sharing class InvoicePdfController {
 
             if (offer != null) {
 
-                /*
-                 * Percentage offer
-                 *
-                 * Example:
-                 * Subtotal = 3398
-                 * Discount = 10%
-                 *
-                 * Offer Discount = 339.80
-                 */
-
                 if (
                     offer.DiscountType__c ==
                     'Percentage'
@@ -246,18 +210,7 @@ public without sharing class InvoicePdfController {
                         percentage /
                         100;
 
-                }
-
-                /*
-                 * Fixed amount offer
-                 *
-                 * Some offer records may have the flat amount in
-                 * DiscountValue__c; if that's blank, fall back to
-                 * Discount__c in case this offer stores it there
-                 * instead - a field-naming difference on a specific
-                 * offer record shouldn't silently zero this out.
-                 */
-                else {
+                } else {
 
                     calculatedOfferDiscount =
                         offer.DiscountValue__c != null
@@ -289,13 +242,6 @@ public without sharing class InvoicePdfController {
     public Decimal manualDiscount {
         get {
 
-            /*
-             * Manual Discount =
-             *
-             * Total Discount
-             * - Offer Discount
-             */
-
             Decimal value =
                 totalDiscount -
                 offerDiscount;
@@ -317,14 +263,6 @@ public without sharing class InvoicePdfController {
 
     public Decimal netPayable {
         get {
-
-            /*
-             * Same calculation as Order Console:
-             *
-             * Gross Amount
-             * - Total Discount
-             * = Net Payable
-             */
 
             Decimal calculatedNet =
                 grossAmount -
@@ -349,9 +287,6 @@ public without sharing class InvoicePdfController {
     // AMOUNT IN WORDS
     // =========================================================
 
-    // Computed from netPayable (not order.NetAmount__c) so the words
-    // on the invoice always match the Net Payable figure actually
-    // shown in the Totals table above.
     public String amountInWords {
         get {
             return toWords(netPayable);
@@ -378,13 +313,8 @@ public without sharing class InvoicePdfController {
 
 
             /*
-             * Also support orderId because your
-             * Recent Orders "Show Invoice" handler
-             * can open:
-             *
-             * /apex/InvoicePdf?orderId=xxxx
+             * Also support orderId.
              */
-
             if (
                 String.isBlank(invoiceId)
             ) {
@@ -448,6 +378,465 @@ public without sharing class InvoicePdfController {
                 'Invoice could not be generated: ' +
                 e.getMessage();
         }
+    }
+
+
+    // =========================================================
+    // NEW: GENERATE PDF + SAVE AS SALESFORCE FILE
+    // =========================================================
+
+    @AuraEnabled
+    public static InvoiceFileResult generateAndSaveInvoiceFile(
+        Id invoiceId
+    ) {
+
+        if (invoiceId == null) {
+
+            throw new AuraHandledException(
+                'Invoice Id is required.'
+            );
+        }
+
+
+        // -----------------------------------------------------
+        // GET INVOICE
+        // -----------------------------------------------------
+
+        POC_Invoice__c invoiceRecord = [
+
+            SELECT
+                Id,
+                Name
+
+            FROM POC_Invoice__c
+
+            WHERE Id = :invoiceId
+
+            LIMIT 1
+        ];
+
+
+        // -----------------------------------------------------
+        // FILE NAME
+        // -----------------------------------------------------
+
+        String fileTitle =
+            'Invoice-' +
+            invoiceRecord.Name;
+
+
+        String fileName =
+            fileTitle +
+            '.pdf';
+
+
+        // -----------------------------------------------------
+        // CHECK IF FILE ALREADY EXISTS
+        // -----------------------------------------------------
+
+        List<ContentDocumentLink> existingLinks = [
+
+            SELECT
+                Id,
+                ContentDocumentId
+
+            FROM ContentDocumentLink
+
+            WHERE LinkedEntityId = :invoiceId
+
+            LIMIT 50
+        ];
+
+
+        Set<Id> existingDocumentIds =
+            new Set<Id>();
+
+
+        for (
+            ContentDocumentLink link :
+            existingLinks
+        ) {
+
+            existingDocumentIds.add(
+                link.ContentDocumentId
+            );
+        }
+
+
+        /*
+         * If the invoice already has an invoice PDF,
+         * reuse it instead of creating duplicate files.
+         */
+        if (
+            !existingDocumentIds.isEmpty()
+        ) {
+
+            List<ContentVersion> existingVersions = [
+
+                SELECT
+                    Id,
+                    ContentDocumentId,
+                    Title
+
+                FROM ContentVersion
+
+                WHERE
+                    ContentDocumentId
+                    IN :existingDocumentIds
+
+                AND Title = :fileTitle
+
+                ORDER BY CreatedDate DESC
+
+                LIMIT 1
+            ];
+
+
+            if (
+                !existingVersions.isEmpty()
+            ) {
+
+                return getOrCreatePublicUrl(
+                    existingVersions[0]
+                );
+            }
+        }
+
+
+        // -----------------------------------------------------
+        // GENERATE PDF
+        // -----------------------------------------------------
+
+        Blob pdfBlob;
+
+
+        if (Test.isRunningTest()) {
+
+            /*
+             * getContentAsPDF() is not executed in test context.
+             */
+            pdfBlob =
+                Blob.valueOf(
+                    'Test Invoice PDF'
+                );
+
+        } else {
+
+            PageReference pdfPage =
+                Page.InvoicePdf;
+
+
+            pdfPage
+                .getParameters()
+                .put(
+                    'id',
+                    String.valueOf(invoiceId)
+                );
+
+
+            pdfBlob =
+                pdfPage.getContentAsPDF();
+        }
+
+
+        // -----------------------------------------------------
+        // CREATE SALESFORCE FILE
+        // -----------------------------------------------------
+
+        ContentVersion cv = new ContentVersion();
+            cv.Title = fileTitle;
+            cv.PathOnClient = fileName;
+            cv.VersionData = pdfBlob;
+            cv.FirstPublishLocationId = invoiceId;
+            // Set network access if in an Experience Cloud site
+            cv.Origin = 'H'; 
+            insert cv;
+
+
+        // -----------------------------------------------------
+        // GET CONTENT DOCUMENT ID
+        // -----------------------------------------------------
+
+        cv = [
+
+            SELECT
+                Id,
+                ContentDocumentId,
+                Title
+
+            FROM ContentVersion
+
+            WHERE Id = :cv.Id
+
+            LIMIT 1
+        ];
+
+
+        // -----------------------------------------------------
+        // ENSURE CUSTOMER ACCESS
+        // -----------------------------------------------------
+
+        List<ContentDocumentLink> fileLinks = [
+
+            SELECT
+                Id,
+                Visibility,
+                ShareType
+
+            FROM ContentDocumentLink
+
+            WHERE
+                ContentDocumentId =
+                    :cv.ContentDocumentId
+
+            AND LinkedEntityId =
+                    :invoiceId
+
+            LIMIT 1
+        ];
+
+
+        if (
+            fileLinks.isEmpty()
+        ) {
+
+            ContentDocumentLink fileLink =
+                new ContentDocumentLink();
+
+            fileLink.ContentDocumentId =
+                cv.ContentDocumentId;
+
+            fileLink.LinkedEntityId =
+                invoiceId;
+
+            /*
+             * V = Viewer
+             */
+            fileLink.ShareType =
+                'V';
+
+            /*
+             * AllUsers allows the file to be
+             * visible to users who have access
+             * to the record/file.
+             */
+            fileLink.Visibility =
+                'AllUsers';
+
+
+            insert fileLink;
+
+        } else {
+
+            /*
+             * Make sure Customer Access / visibility
+             * is not restricted.
+             */
+            ContentDocumentLink fileLink =
+                fileLinks[0];
+
+            Boolean needsUpdate = false;
+
+
+            if (
+                fileLink.Visibility !=
+                'AllUsers'
+            ) {
+
+                fileLink.Visibility =
+                    'AllUsers';
+
+                needsUpdate = true;
+            }
+
+
+            if (
+                fileLink.ShareType !=
+                'V'
+            ) {
+
+                fileLink.ShareType =
+                    'V';
+
+                needsUpdate = true;
+            }
+
+
+            if (needsUpdate) {
+                update fileLink;
+            }
+        }
+
+
+        // -----------------------------------------------------
+        // CREATE PUBLIC URL
+        // -----------------------------------------------------
+
+        return getOrCreatePublicUrl(
+            cv
+        );
+    }
+
+
+    // =========================================================
+    // CREATE / GET PUBLIC URL
+    // =========================================================
+
+    private static InvoiceFileResult getOrCreatePublicUrl(
+        ContentVersion cv
+    ) {
+
+        // -----------------------------------------------------
+        // CHECK EXISTING PUBLIC DISTRIBUTION
+        // -----------------------------------------------------
+
+        List<ContentDistribution>
+            existingDistributions = [
+
+            SELECT
+                Id,
+                DistributionPublicUrl,
+                ContentDownloadUrl
+
+            FROM ContentDistribution
+
+            WHERE ContentVersionId =
+                :cv.Id
+
+            LIMIT 1
+        ];
+
+
+        ContentDistribution distribution;
+
+
+        if (
+            !existingDistributions.isEmpty()
+        ) {
+
+            distribution =
+                existingDistributions[0];
+
+        } else {
+
+            distribution =
+                new ContentDistribution();
+
+            distribution.Name =
+                cv.Title;
+
+            distribution.ContentVersionId =
+                cv.Id;
+
+            /*
+             * Allow the PDF to open directly
+             * inside the browser.
+             */
+            distribution
+                .PreferencesAllowViewInBrowser =
+                true;
+
+            /*
+             * Keep the public link connected
+             * to the latest version.
+             */
+            distribution
+                .PreferencesLinkLatestVersion =
+                true;
+
+
+            insert distribution;
+
+
+            /*
+             * Salesforce generates the public URL
+             * after the ContentDistribution is inserted.
+             */
+            distribution = [
+
+                SELECT
+                    Id,
+                    DistributionPublicUrl,
+                    ContentDownloadUrl
+
+                FROM ContentDistribution
+
+                WHERE Id =
+                    :distribution.Id
+
+                LIMIT 1
+            ];
+        }
+
+
+        // -----------------------------------------------------
+        // RETURN RESULT
+        // -----------------------------------------------------
+
+        InvoiceFileResult result =
+            new InvoiceFileResult();
+
+
+        result.contentVersionId =
+            cv.Id;
+
+
+        result.contentDocumentId =
+            cv.ContentDocumentId;
+
+
+        result.publicUrl =
+            distribution.DistributionPublicUrl;
+
+
+        result.downloadUrl =
+            distribution.ContentDownloadUrl;
+
+
+        return result;
+    }
+
+
+    // =========================================================
+    // NEW: GET INVOICE ID FOR AN ORDER
+    // Used by "Show Invoice" (Recent Orders only knows the Order Id)
+    // so it can resolve the Invoice Id before asking for that
+    // invoice's public file URL below.
+    // =========================================================
+
+    // Remove cacheable=true to fix the 400 Bad Request error
+    @AuraEnabled
+    public static Id getInvoiceIdByOrder(Id orderId) {
+        if (orderId == null) {
+            throw new AuraHandledException('Order Id is required.');
+        }
+
+    List<POC_Invoice__c> invoices = [
+        SELECT Id
+        FROM POC_Invoice__c
+        WHERE Order__c = :orderId
+        ORDER BY CreatedDate DESC
+        LIMIT 1
+    ];
+
+    if (invoices.isEmpty()) {
+        throw new AuraHandledException('No invoice was found for this order.');
+    }
+
+    return invoices[0].Id;
+}
+
+    // GET EXISTING / GENERATE INVOICE FILE PUBLIC URL
+    // Used by "Show Invoice"
+    
+    @AuraEnabled
+    public static InvoiceFileResult getInvoicePublicUrl(Id invoiceId) {
+        if (invoiceId == null) {
+            throw new AuraHandledException('Invoice Id is required.');
+        }
+
+        // Automatically retrieves the existing file or creates one if missing
+        return generateAndSaveInvoiceFile(invoiceId);
     }
 
 
@@ -547,21 +936,11 @@ public without sharing class InvoicePdfController {
                 Outlet__c,
                 Outlet__r.Name,
 
-                /*
-                 * ORDER CALCULATION FIELDS
-                 */
-
                 TotalMRP__c,
                 GSTAmount__c,
                 TaxableAmount__c,
                 TotalDiscount__c,
                 NetAmount__c,
-
-                /*
-                 * CORRECT OFFER LOOKUP FIELD
-                 *
-                 * NOT POC_Offer__c
-                 */
 
                 Offer__c
 
@@ -778,11 +1157,6 @@ public without sharing class InvoicePdfController {
                 }
 
 
-                /*
-                 * If size/colour are empty,
-                 * use Variant Name.
-                 */
-
                 if (
                     String.isBlank(
                         variantName
@@ -882,57 +1256,226 @@ public without sharing class InvoicePdfController {
 
 
     // =========================================================
-    // NUMBER TO WORDS (Indian numbering: Crore / Lakh / Thousand)
+    // NUMBER TO WORDS
     // =========================================================
 
     private static final String[] ONES = new String[] {
-        '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
-        'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+        '', 'One', 'Two', 'Three', 'Four', 'Five',
+        'Six', 'Seven', 'Eight', 'Nine',
+        'Ten', 'Eleven', 'Twelve', 'Thirteen',
+        'Fourteen', 'Fifteen', 'Sixteen',
         'Seventeen', 'Eighteen', 'Nineteen'
     };
 
+
     private static final String[] TENS = new String[] {
-        '', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'
+        '', '', 'Twenty', 'Thirty', 'Forty',
+        'Fifty', 'Sixty', 'Seventy', 'Eighty',
+        'Ninety'
     };
 
-    private String toWords(Decimal amount) {
+
+    private String toWords(
+        Decimal amount
+    ) {
+
         if (amount == null) {
             return 'Zero Rupees Only';
         }
 
-        Decimal scaled = amount.setScale(2, System.RoundingMode.HALF_UP);
-        Long rupees = scaled.longValue();
-        Integer paise = (Integer) ((scaled - rupees) * 100).round();
 
-        String words = rupees == 0 ? 'Zero' : indianWords(rupees);
-        String result = words.trim() + ' Rupees';
+        Decimal scaled =
+            amount.setScale(
+                2,
+                System.RoundingMode.HALF_UP
+            );
+
+
+        Long rupees =
+            scaled.longValue();
+
+
+        Integer paise =
+            (Integer)
+            ((scaled - rupees) * 100)
+                .round();
+
+
+        String words =
+            rupees == 0
+                ? 'Zero'
+                : indianWords(rupees);
+
+
+        String result =
+            words.trim() +
+            ' Rupees';
+
+
         if (paise > 0) {
-            result += ' and ' + twoDigits(paise).trim() + ' Paise';
+
+            result +=
+                ' and ' +
+                twoDigits(paise).trim() +
+                ' Paise';
         }
-        return result + ' Only';
+
+
+        return result +
+            ' Only';
     }
 
-    private String indianWords(Long n) {
-        if (n == 0) return '';
+
+    private String indianWords(
+        Long n
+    ) {
+
+        if (n == 0) {
+            return '';
+        }
+
 
         String s = '';
-        Long crore = n / 10000000; n = Math.mod(n, 10000000);
-        Long lakh = n / 100000; n = Math.mod(n, 100000);
-        Long thou = n / 1000; n = Math.mod(n, 1000);
-        Long hund = n / 100; n = Math.mod(n, 100);
 
-        if (crore > 0) s += indianWords(crore) + ' Crore ';
-        if (lakh > 0) s += indianWords(lakh) + ' Lakh ';
-        if (thou > 0) s += indianWords(thou) + ' Thousand ';
-        if (hund > 0) s += ONES[hund.intValue()] + ' Hundred ';
-        if (n > 0) s += twoDigits(n.intValue()) + ' ';
+
+        Long crore =
+            n / 10000000;
+
+        n =
+            Math.mod(
+                n,
+                10000000
+            );
+
+
+        Long lakh =
+            n / 100000;
+
+        n =
+            Math.mod(
+                n,
+                100000
+            );
+
+
+        Long thou =
+            n / 1000;
+
+        n =
+            Math.mod(
+                n,
+                1000
+            );
+
+
+        Long hund =
+            n / 100;
+
+        n =
+            Math.mod(
+                n,
+                100
+            );
+
+
+        if (crore > 0) {
+            s +=
+                indianWords(crore) +
+                ' Crore ';
+        }
+
+
+        if (lakh > 0) {
+            s +=
+                indianWords(lakh) +
+                ' Lakh ';
+        }
+
+
+        if (thou > 0) {
+            s +=
+                indianWords(thou) +
+                ' Thousand ';
+        }
+
+
+        if (hund > 0) {
+            s +=
+                ONES[
+                    hund.intValue()
+                ] +
+                ' Hundred ';
+        }
+
+
+        if (n > 0) {
+            s +=
+                twoDigits(
+                    n.intValue()
+                ) +
+                ' ';
+        }
+
 
         return s;
     }
 
-    private String twoDigits(Integer n) {
-        if (n < 20) return ONES[n];
-        return (TENS[n / 10] + (Math.mod(n, 10) > 0 ? ' ' + ONES[Math.mod(n, 10)] : '')).trim();
+
+    private String twoDigits(
+        Integer n
+    ) {
+
+        if (n < 20) {
+            return ONES[n];
+        }
+
+
+        return (
+            TENS[n / 10] +
+            (
+                Math.mod(n, 10) > 0
+                    ? ' ' +
+                      ONES[
+                          Math.mod(n, 10)
+                      ]
+                    : ''
+            )
+        ).trim();
+    }
+
+
+    // =========================================================
+    // FILE RESULT WRAPPER
+    // =========================================================
+
+    public class InvoiceFileResult {
+
+        @AuraEnabled
+        public Id contentVersionId {
+            get;
+            set;
+        }
+
+
+        @AuraEnabled
+        public Id contentDocumentId {
+            get;
+            set;
+        }
+
+
+        @AuraEnabled
+        public String publicUrl {
+            get;
+            set;
+        }
+
+
+        @AuraEnabled
+        public String downloadUrl {
+            get;
+            set;
+        }
     }
 
 
