@@ -10,7 +10,6 @@
         </div>
     </template>
 
-
     <!-- Variant Grid -->
     <template if:true={products.length}>
 
@@ -45,7 +44,6 @@
 
                     </div>
 
-
                     <!-- Variant Information -->
                     <div class="variantInfo">
 
@@ -59,7 +57,7 @@
 
                         <div class="availableText">
                             Available:
-                            <span>{product.availableQuantity}</span>
+                            <span>{product.quantityAvailable}</span>
                         </div>
 
                         <div class="variantPrice">
@@ -67,7 +65,6 @@
                         </div>
 
                     </div>
-
 
                     <!-- Add Button -->
                     <div class="variantAction">
@@ -89,7 +86,6 @@
         </div>
 
     </template>
-
 
     <!-- Empty State -->
     <template if:false={products.length}>

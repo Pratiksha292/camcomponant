@@ -15,18 +15,9 @@ public without sharing class OrderCreationController {
             // Manually deserialize JSON string into wrapper class
             OrderRequest request = (OrderRequest) JSON.deserialize(jsonPayload, OrderRequest.class);
 
-            if (request == null) {
-                throw new AuraHandledException('Order request is null.');
-            }
-
-            if (request.customerId == null) {
-                throw new AuraHandledException('Customer is missing.');
-            }
-
-            if (request.outletId == null) {
-                throw new AuraHandledException('Outlet is missing.');
-            }
-
+            if (request == null) throw new AuraHandledException('Order request is null.');
+            if (request.customerId == null) throw new AuraHandledException('Customer is missing.');
+            if (request.outletId == null) throw new AuraHandledException('Outlet is missing.');
             if (request.products == null || request.products.isEmpty()) {
                 throw new AuraHandledException('Please add at least one product before creating order.');
             }
@@ -66,7 +57,6 @@ public without sharing class OrderCreationController {
                 if (item == null) continue;
 
                 Order_Line_Item__c line = new Order_Line_Item__c();
-                // orderRecord is SObject, get Id dynamically
                 line.Order__c = (Id) orderRecord.get('Id');
                 line.Product__c = item.productId;
                 line.Product_Varient__c = item.variantId;
@@ -99,10 +89,6 @@ public without sharing class OrderCreationController {
                 insert lineItems;
             }
 
-            // OrderLineItemTrigger (after insert, on Order_Line_Item__c) creates the
-            // POC_Invoice__c synchronously in this same transaction, so it already
-            // exists by the time we get here. Look it up so the LWC can link
-            // straight to the invoice PDF instead of the order.
             Id orderRecordId = (Id) orderRecord.get('Id');
             Id invoiceId = null;
 
@@ -173,7 +159,6 @@ public without sharing class OrderCreationController {
     */
     @AuraEnabled(cacheable=true)
     public static List<Contact> searchCustomer(String searchText) {
-
         if (String.isBlank(searchText)) {
             return new List<Contact>();
         }
@@ -181,14 +166,7 @@ public without sharing class OrderCreationController {
         String searchPattern = '%' + searchText + '%';
 
         return [
-            SELECT Id,
-                   Name,
-                   Phone,
-                   Email,
-                   MailingStreet,
-                   MailingCity,
-                   Outlet__c,
-                   RecordTypeId
+            SELECT Id, Name, Phone, Email, MailingStreet, MailingCity, Outlet__c, RecordTypeId
             FROM Contact
             WHERE RecordType.DeveloperName = 'Customer'
             AND Name LIKE :searchPattern
@@ -210,14 +188,12 @@ public without sharing class OrderCreationController {
         String address,
         Id outletId
     ) {
-
         Id rtId = Schema.SObjectType.Contact
             .getRecordTypeInfosByDeveloperName()
             .get('Customer')
             .getRecordTypeId();
 
         Contact c = new Contact();
-
         c.RecordTypeId = rtId;
         c.Phone = phone;
         c.Email = email;
@@ -228,16 +204,12 @@ public without sharing class OrderCreationController {
         String lastName = customerName;
 
         if (!String.isBlank(customerName) && customerName.contains(' ')) {
-
             List<String> names = customerName.split(' ');
-
             firstName = names[0];
             lastName = '';
 
             for (Integer i = 1; i < names.size(); i++) {
-
                 lastName += names[i];
-
                 if (i < names.size() - 1) {
                     lastName += ' ';
                 }
@@ -250,12 +222,7 @@ public without sharing class OrderCreationController {
         insert c;
 
         return [
-            SELECT Id,
-                   Name,
-                   Phone,
-                   Email,
-                   MailingStreet,
-                   Outlet__c
+            SELECT Id, Name, Phone, Email, MailingStreet, Outlet__c
             FROM Contact
             WHERE Id = :c.Id
             LIMIT 1
@@ -269,7 +236,6 @@ public without sharing class OrderCreationController {
     */
     @AuraEnabled(cacheable=true)
     public static List<Account> searchOutlet(String searchText) {
-
         if (String.isBlank(searchText)) {
             return new List<Account>();
         }
@@ -277,46 +243,12 @@ public without sharing class OrderCreationController {
         String searchPattern = '%' + searchText + '%';
 
         return [
-            SELECT Id,
-                   Name
+            SELECT Id, Name
             FROM Account
             WHERE Name LIKE :searchPattern
             ORDER BY Name
             LIMIT 10
         ];
-    }
-
-    /*
-    =====================================================
-    PRODUCT SEARCH WRAPPER
-    =====================================================
-    */
-    public class ProductSearchWrapper {
-
-        @AuraEnabled
-        public Id inventoryId;
-
-        @AuraEnabled
-        public Id productId;
-
-        @AuraEnabled
-        public Id variantId;
-
-        @AuraEnabled
-        public String productName;
-
-        @AuraEnabled
-        public String colour;
-
-        @AuraEnabled
-        public String size;
-
-        @AuraEnabled
-        public Decimal mrp;
-
-        @AuraEnabled
-        public Decimal quantityAvailable;
-
     }
 
     /*
@@ -329,7 +261,6 @@ public without sharing class OrderCreationController {
         Id outletId,
         String searchText
     ) {
-
         List<ProductSearchWrapper> products = new List<ProductSearchWrapper>();
 
         if (outletId == null || String.isBlank(searchText)) {
@@ -356,10 +287,18 @@ public without sharing class OrderCreationController {
             LIMIT 20
         ];
 
+        Set<Id> variantIds = new Set<Id>();
         for (Outlet_Inventory_Line_Item__c inv : inventoryList) {
+            if (inv.Product_Varient__c != null) {
+                variantIds.add(inv.Product_Varient__c);
+            }
+        }
 
+        // Delegate to the shared public helper method from the first 6 files
+        Map<Id, String> imageUrlByVariantId = WarehouseInventoryHelper.getImageUrlsByVariantId(variantIds);
+
+        for (Outlet_Inventory_Line_Item__c inv : inventoryList) {
             ProductSearchWrapper row = new ProductSearchWrapper();
-
             row.inventoryId = inv.Id;
             row.productId = inv.Product__c;
             row.variantId = inv.Product_Varient__c;
@@ -368,6 +307,7 @@ public without sharing class OrderCreationController {
             row.size = inv.Product_Varient__r.Size__c;
             row.mrp = inv.Product__r.MRP__c;
             row.quantityAvailable = inv.Quantity__c;
+            row.imageUrl = imageUrlByVariantId.get(inv.Product_Varient__c);
             products.add(row);
         }
 
@@ -381,7 +321,6 @@ public without sharing class OrderCreationController {
     */
     @AuraEnabled(cacheable=true)
     public static List<POC_Offer__c> getAvailableOffers(Decimal orderAmount) {
-
         Date todayDate = Date.today();
 
         return [
@@ -400,59 +339,45 @@ public without sharing class OrderCreationController {
             AND Minimum_PurchaseAmount__c <= :orderAmount
             ORDER BY Minimum_PurchaseAmount__c DESC
         ];
-
     }
 
-/*GET RECENT 20 ORDERS WITH CUSTOMER NAME SEARCH
-=====================================================
-*/
-@AuraEnabled(cacheable=true)
-public static List<Order_POC__c> getRecentOrders(Id outletId, String customerSearchText) {
-    if (outletId == null) {
-        return new List<Order_POC__c>();
-    }
+    /*
+    =====================================================
+    GET RECENT 20 ORDERS WITH CUSTOMER NAME SEARCH
+    =====================================================
+    */
+    @AuraEnabled(cacheable=true)
+    public static List<Order_POC__c> getRecentOrders(Id outletId, String customerSearchText) {
+        if (outletId == null) return new List<Order_POC__c>();
 
-    try {
-        if (String.isNotBlank(customerSearchText)) {
-            String searchPattern = '%' + customerSearchText.trim() + '%';
-
-            return [
-                SELECT Id,
-                       Name,
-                       Customers__c,
-                       Customers__r.Name,
-                       Customers__r.FirstName,
-                       Customers__r.LastName,
-                       TaxableAmount__c,
-                       CreatedDate
-                FROM Order_POC__c
-                WHERE Outlet__c = :outletId
-                AND (
-                    Customers__r.Name LIKE :searchPattern
-                    OR Customers__r.FirstName LIKE :searchPattern
-                    OR Customers__r.LastName LIKE :searchPattern
-                )
-                ORDER BY CreatedDate DESC
-                LIMIT 20
-            ];
-        } else {
-            return [
-                SELECT Id,
-                       Name,
-                       Customers__c,
-                       Customers__r.Name,
-                       Customers__r.FirstName,
-                       Customers__r.LastName,
-                       TaxableAmount__c,
-                       CreatedDate
-                FROM Order_POC__c
-                WHERE Outlet__c = :outletId
-                ORDER BY CreatedDate DESC
-                LIMIT 20
-            ];
+        try {
+            if (String.isNotBlank(customerSearchText)) {
+                String searchPattern = '%' + customerSearchText.trim() + '%';
+                return [
+                    SELECT Id, Name, Customers__c, Customers__r.Name, Customers__r.FirstName,
+                           Customers__r.LastName, TaxableAmount__c, CreatedDate
+                    FROM Order_POC__c
+                    WHERE Outlet__c = :outletId
+                    AND (
+                        Customers__r.Name LIKE :searchPattern
+                        OR Customers__r.FirstName LIKE :searchPattern
+                        OR Customers__r.LastName LIKE :searchPattern
+                    )
+                    ORDER BY CreatedDate DESC
+                    LIMIT 20
+                ];
+            } else {
+                return [
+                    SELECT Id, Name, Customers__c, Customers__r.Name, Customers__r.FirstName,
+                           Customers__r.LastName, TaxableAmount__c, CreatedDate
+                    FROM Order_POC__c
+                    WHERE Outlet__c = :outletId
+                    ORDER BY CreatedDate DESC
+                    LIMIT 20
+                ];
+            }
+        } catch (Exception e) {
+            throw new AuraHandledException('Error fetching orders: ' + e.getMessage());
         }
-    } catch (Exception e) {
-        throw new AuraHandledException('Error fetching orders: ' + e.getMessage());
     }
-}
 }

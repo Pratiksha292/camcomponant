@@ -1,51 +1,18 @@
 public class ProductSearchWrapper {
 
-    @AuraEnabled
-    public Id inventoryId { get; set; }
+    @AuraEnabled public Id inventoryId { get; set; }
+    @AuraEnabled public Id productId { get; set; }
+    @AuraEnabled public Id variantId { get; set; }
+    @AuraEnabled public String productName { get; set; }
+    @AuraEnabled public String colour { get; set; }
+    @AuraEnabled public String size { get; set; }
+    @AuraEnabled public Decimal mrp { get; set; }
+    @AuraEnabled public Decimal quantityAvailable { get; set; }
+    @AuraEnabled public String barcode { get; set; }
+    @AuraEnabled public Decimal qty { get; set; }
+    @AuraEnabled public String imageUrl { get; set; }
 
-    @AuraEnabled
-    public Id productId { get; set; }
-
-    @AuraEnabled
-    public Id variantId { get; set; }
-
-    @AuraEnabled
-    public String productName { get; set; }
-
-    @AuraEnabled
-    public String colour { get; set; }
-
-    @AuraEnabled
-    public String size { get; set; }
-
-    @AuraEnabled
-    public Decimal mrp { get; set; }
-
-    @AuraEnabled
-    public Decimal quantityAvailable { get; set; }
-
-    @AuraEnabled
-    public String barcode { get; set; }
-
-    @AuraEnabled
-    public Decimal qty { get; set; }
-
-
-    /*
-    =====================================================
-    CONSTRUCTOR
-    =====================================================
-    */
-
-    public ProductSearchWrapper() {
-    }
-
-
-    /*
-    =====================================================
-    CONSTRUCTOR WITH VALUES
-    =====================================================
-    */
+    public ProductSearchWrapper() {}
 
     public ProductSearchWrapper(
         Id inventoryId,
@@ -56,9 +23,9 @@ public class ProductSearchWrapper {
         String size,
         Decimal mrp,
         Decimal quantityAvailable,
-        String barcode
+        String barcode,
+        String imageUrl
     ) {
-
         this.inventoryId = inventoryId;
         this.productId = productId;
         this.variantId = variantId;
@@ -68,8 +35,7 @@ public class ProductSearchWrapper {
         this.mrp = mrp;
         this.quantityAvailable = quantityAvailable;
         this.barcode = barcode;
+        this.imageUrl = imageUrl;
         this.qty = 0;
-
     }
-
 }

@@ -1,16 +1,7 @@
 public with sharing class OrderConsoleController {
-    // Not cacheable: this is a live typeahead search, and cacheable=true
-    // caches results client-side per exact searchText. That's very likely
-    // why a customer still doesn't show up right after the sharing fix
-    // below — the browser served a stale cached empty result for the same
-    // text searched before the fix was deployed. A search box should
-    // never return stale data.
+
     @AuraEnabled(cacheable=false)
     public static List<Contact> searchCustomer(String searchText) {
-        // Delegated to CustomerLookupService (without sharing) so every
-        // logged-in user sees every Customer contact here, regardless of
-        // their own sharing access. Scoped to just this lookup — every
-        // other method in this class stays sharing-enforced.
         return CustomerLookupService.searchAllCustomers(searchText);
     }
 
@@ -44,7 +35,6 @@ public with sharing class OrderConsoleController {
 
             for (Integer i = 1; i < names.size(); i++) {
                 lastName += names[i];
-
                 if (i < names.size() - 1) {
                     lastName += ' ';
                 }
@@ -65,47 +55,41 @@ public with sharing class OrderConsoleController {
     }
 
     @AuraEnabled(cacheable=true)
-public static Account getCurrentUserOutlet() {
+    public static Account getCurrentUserOutlet() {
+        if (Network.getNetworkId() == null) {
+            return null;
+        }
 
-    // Only auto-select an outlet when this request is running inside an
-    // Experience Cloud site. Internal users (Billing Center / Lightning
-    // Experience, e.g. System Administrator) always get the manual outlet
-    // search filter, even if their User happens to have a linked Contact.
-    if (Network.getNetworkId() == null) {
-        return null;
+        Id currentUserId = UserInfo.getUserId();
+
+        List<User> users = [
+            SELECT Id, ContactId, Contact.AccountId, Contact.Outlet__c
+            FROM User
+            WHERE Id = :currentUserId
+            LIMIT 1
+        ];
+
+        if (users.isEmpty() || users[0].ContactId == null) {
+            return null;
+        }
+
+        Id outletAccountId = users[0].Contact.AccountId != null
+            ? users[0].Contact.AccountId
+            : users[0].Contact.Outlet__c;
+
+        if (outletAccountId == null) {
+            return null;
+        }
+
+        List<Account> outlets = [
+            SELECT Id, Name
+            FROM Account
+            WHERE Id = :outletAccountId
+            LIMIT 1
+        ];
+
+        return outlets.isEmpty() ? null : outlets[0];
     }
-
-    Id currentUserId = UserInfo.getUserId();
-
-    List<User> users = [
-        SELECT Id, ContactId, Contact.AccountId, Contact.Outlet__c
-        FROM User
-        WHERE Id = :currentUserId
-        LIMIT 1
-    ];
-
-    if (users.isEmpty() || users[0].ContactId == null) {
-        // Experience Cloud user with no linked Contact — no auto outlet
-        return null;
-    }
-
-    Id outletAccountId = users[0].Contact.AccountId != null
-        ? users[0].Contact.AccountId
-        : users[0].Contact.Outlet__c;
-
-    if (outletAccountId == null) {
-        return null;
-    }
-
-    List<Account> outlets = [
-        SELECT Id, Name
-        FROM Account
-        WHERE Id = :outletAccountId
-        LIMIT 1
-    ];
-
-    return outlets.isEmpty() ? null : outlets[0];
-}
 
     @AuraEnabled(cacheable=true)
     public static List<Account> searchOutlet(String searchText) {
@@ -143,164 +127,128 @@ public static Account getCurrentUserOutlet() {
     }
 
     @AuraEnabled(cacheable=true)
-public static List<ProductSearchWrapper> searchProducts(
-    Id outletId,
-    String searchText
-) {
-    List<ProductSearchWrapper> products = new List<ProductSearchWrapper>();
+    public static List<ProductSearchWrapper> searchProducts(
+        Id outletId,
+        String searchText
+    ) {
+        List<ProductSearchWrapper> products = new List<ProductSearchWrapper>();
 
-    if (outletId == null) {
+        if (outletId == null) {
+            return products;
+        }
+
+        String keyword;
+        if (String.isBlank(searchText)) {
+            keyword = null;
+        } else {
+            keyword = '%' + searchText.trim() + '%';
+        }
+
+        List<Outlet_Inventory_Line_Item__c> inventoryList;
+
+        if (keyword == null) {
+            inventoryList = [
+                SELECT Id,
+                       Quantity__c,
+                       Product__c,
+                       Product__r.Name,
+                       Product__r.MRP__c,
+                       Product_Varient__c,
+                       Product_Varient__r.Size__c,
+                       Product_Varient__r.Colour__c,
+                       Outlet_Inventory__r.Outlet__c
+                FROM Outlet_Inventory_Line_Item__c
+                WHERE Outlet_Inventory__r.Outlet__c = :outletId
+                AND Quantity__c > 0
+                ORDER BY Product__r.Name
+                LIMIT 100
+            ];
+        } else {
+            inventoryList = [
+                SELECT Id,
+                       Quantity__c,
+                       Product__c,
+                       Product__r.Name,
+                       Product__r.MRP__c,
+                       Product_Varient__c,
+                       Product_Varient__r.Size__c,
+                       Product_Varient__r.Colour__c,
+                       Outlet_Inventory__r.Outlet__c
+                FROM Outlet_Inventory_Line_Item__c
+                WHERE Outlet_Inventory__r.Outlet__c = :outletId
+                AND Quantity__c > 0
+                AND Product__r.Name LIKE :keyword
+                ORDER BY Product__r.Name
+                LIMIT 20
+            ];
+        }
+
+        Set<Id> variantIds = new Set<Id>();
+        for (Outlet_Inventory_Line_Item__c inv : inventoryList) {
+            if (inv.Product_Varient__c != null) {
+                variantIds.add(inv.Product_Varient__c);
+            }
+        }
+
+        // Fetch public ContentDistribution image URLs
+        Map<Id, String> imageUrlByVariantId = getPublicImageUrlsByRecordId(variantIds);
+
+        for (Outlet_Inventory_Line_Item__c inv : inventoryList) {
+            ProductSearchWrapper row = new ProductSearchWrapper();
+            row.inventoryId = inv.Id;
+            row.productId = inv.Product__c;
+            row.variantId = inv.Product_Varient__c;
+            row.productName = inv.Product__r.Name;
+            row.colour = inv.Product_Varient__r.Colour__c;
+            row.size = inv.Product_Varient__r.Size__c;
+            row.mrp = inv.Product__r.MRP__c;
+            row.quantityAvailable = inv.Quantity__c;
+            row.imageUrl = imageUrlByVariantId.get(inv.Product_Varient__c);
+            products.add(row);
+        }
+
         return products;
     }
 
-    String keyword;
-
-    if (String.isBlank(searchText)) {
-        keyword = null;
-    } else {
-        keyword = '%' + searchText.trim() + '%';
-    }
-
-    List<Outlet_Inventory_Line_Item__c> inventoryList;
-
-    if (keyword == null) {
-        inventoryList = [
-            SELECT Id,
-                   Quantity__c,
-                   Product__c,
-                   Product__r.Name,
-                   Product__r.MRP__c,
-                   Product_Varient__c,
-                   Product_Varient__r.Size__c,
-                   Product_Varient__r.Colour__c,
-                   Outlet_Inventory__r.Outlet__c
-            FROM Outlet_Inventory_Line_Item__c
-            WHERE Outlet_Inventory__r.Outlet__c = :outletId
-            AND Quantity__c > 0
-            ORDER BY Product__r.Name
-            LIMIT 100
-        ];
-    } else {
-        inventoryList = [
-            SELECT Id,
-                   Quantity__c,
-                   Product__c,
-                   Product__r.Name,
-                   Product__r.MRP__c,
-                   Product_Varient__c,
-                   Product_Varient__r.Size__c,
-                   Product_Varient__r.Colour__c,
-                   Outlet_Inventory__r.Outlet__c
-            FROM Outlet_Inventory_Line_Item__c
-            WHERE Outlet_Inventory__r.Outlet__c = :outletId
-            AND Quantity__c > 0
-            AND Product__r.Name LIKE :keyword
-            ORDER BY Product__r.Name
-            LIMIT 20
-        ];
-    }
-
-    // Collect distinct variant Ids so we can bulk-fetch their images
-    Set<Id> variantIds = new Set<Id>();
-
-    for (Outlet_Inventory_Line_Item__c inv : inventoryList) {
-        if (inv.Product_Varient__c != null) {
-            variantIds.add(inv.Product_Varient__c);
+    /*
+    * Retrieves public ContentDownloadUrl from ContentDistribution
+    * to ensure images load seamlessly in Experience Cloud
+    */
+    private static Map<Id, String> getPublicImageUrlsByRecordId(Set<Id> recordIds) {
+        Map<Id, String> result = new Map<Id, String>();
+        if (recordIds.isEmpty()) {
+            return result;
         }
-    }
 
-    Map<Id, String> imageUrlByVariantId =
-        getLatestImageUrlsByRecordId(variantIds);
+        // Map ContentDocumentId to LinkedEntityId
+        Map<Id, Id> entityByDocId = new Map<Id, Id>();
+        for (ContentDocumentLink link : [
+            SELECT ContentDocumentId, LinkedEntityId
+            FROM ContentDocumentLink
+            WHERE LinkedEntityId IN :recordIds
+        ]) {
+            entityByDocId.put(link.ContentDocumentId, link.LinkedEntityId);
+        }
 
-    for (Outlet_Inventory_Line_Item__c inv : inventoryList) {
-        ProductSearchWrapper row = new ProductSearchWrapper();
-        row.inventoryId = inv.Id;
-        row.productId = inv.Product__c;
-        row.variantId = inv.Product_Varient__c;
-        row.productName = inv.Product__r.Name;
-        row.colour = inv.Product_Varient__r.Colour__c;
-        row.size = inv.Product_Varient__r.Size__c;
-        row.mrp = inv.Product__r.MRP__c;
-        row.quantityAvailable = inv.Quantity__c;
-        row.imageUrl = imageUrlByVariantId.get(inv.Product_Varient__c);
-        products.add(row);
-    }
+        if (entityByDocId.isEmpty()) {
+            return result;
+        }
 
-    return products;
-}
+        // Fetch ContentDistribution public download URLs
+        for (ContentDistribution dist : [
+            SELECT ContentDocumentId, ContentDownloadUrl
+            FROM ContentDistribution
+            WHERE ContentDocumentId IN :entityByDocId.keySet()
+            ORDER BY CreatedDate DESC
+        ]) {
+            Id entityId = entityByDocId.get(dist.ContentDocumentId);
+            if (entityId != null && !result.containsKey(entityId) && dist.ContentDownloadUrl != null) {
+                result.put(entityId, dist.ContentDownloadUrl);
+            }
+        }
 
-
-/*
-=====================================================
-GET LATEST IMAGE URL PER RECORD
-Looks at Salesforce Files attached to each record via
-ContentDocumentLink, and returns the most recently
-modified image file (png/jpg/jpeg/gif/webp) as a
-renderable thumbnail URL.
-=====================================================
-*/
-private static Map<Id, String> getLatestImageUrlsByRecordId(
-    Set<Id> recordIds
-) {
-
-    Map<Id, String> result = new Map<Id, String>();
-
-    if (recordIds.isEmpty()) {
         return result;
     }
-
-    List<ContentDocumentLink> links = [
-        SELECT LinkedEntityId,
-               ContentDocument.LatestPublishedVersionId,
-               ContentDocument.FileType,
-               ContentDocument.ContentModifiedDate
-        FROM ContentDocumentLink
-        WHERE LinkedEntityId IN :recordIds
-        ORDER BY ContentDocument.ContentModifiedDate DESC
-    ];
-
-    for (ContentDocumentLink link : links) {
-
-        // Keep only the first (most recent) image found per record
-        if (result.containsKey(link.LinkedEntityId)) {
-            continue;
-        }
-
-        String fileType = link.ContentDocument.FileType;
-
-        Boolean isImage =
-            fileType == 'PNG' ||
-            fileType == 'JPG' ||
-            fileType == 'JPEG' ||
-            fileType == 'GIF' ||
-            fileType == 'WEBP';
-
-        if (!isImage) {
-            continue;
-        }
-
-        // The renditionDownload servlet is only reachable at this relative
-        // path on the org's own domain (lightning.force.com). Experience
-        // Cloud sites run on a separate domain (my.site.com) that doesn't
-        // serve that path directly — Digital Experience proxies internal
-        // servlet paths under "/sfsites/c" instead, so without this prefix
-        // the <img> tag 404s on the community site and silently falls back
-        // to the placeholder icon, even though the file exists and the
-        // internal Lightning view renders it fine. Same Network.getNetworkId()
-        // check already used in getCurrentUserOutlet() to tell the two
-        // contexts apart.
-        String urlPrefix = Network.getNetworkId() != null ? '/sfsites/c' : '';
-
-        result.put(
-            link.LinkedEntityId,
-            urlPrefix +
-                '/sfc/servlet.shepherd/version/renditionDownload?rendition=THUMB720BY480&versionId=' +
-                link.ContentDocument.LatestPublishedVersionId
-        );
-    }
-
-    return result;
-}
 
     @AuraEnabled(cacheable=true)
     public static List<POC_Offer__c> getAvailableOffers(Decimal orderAmount) {
@@ -364,10 +312,7 @@ private static Map<Id, String> getLatestImageUrlsByRecordId(
 
             return Database.query(baseSelect);
         } catch (Exception e) {
-            System.debug('Error in getRecentOrders: ' + e.getMessage());
-            throw new AuraHandledException(
-                'Error fetching orders: ' + e.getMessage()
-            );
+            throw new AuraHandledException('Error fetching orders: ' + e.getMessage());
         }
     }
 
@@ -395,16 +340,13 @@ private static Map<Id, String> getLatestImageUrlsByRecordId(
                 LIMIT 50
             ];
         } catch (Exception e) {
-            throw new AuraHandledException(
-                'Error fetching customer orders: ' + e.getMessage()
-            );
+            throw new AuraHandledException('Error fetching customer orders: ' + e.getMessage());
         }
     }
 
     @AuraEnabled(cacheable=true)
     public static List<DefectProductWrapper> getOrderProducts(Id orderId) {
-        List<DefectProductWrapper> products =
-            new List<DefectProductWrapper>();
+        List<DefectProductWrapper> products = new List<DefectProductWrapper>();
 
         if (orderId == null) {
             return products;
@@ -423,21 +365,16 @@ private static Map<Id, String> getLatestImageUrlsByRecordId(
             ];
 
             for (Order_Line_Item__c line : lineItems) {
-                DefectProductWrapper product =
-                    new DefectProductWrapper();
-
+                DefectProductWrapper product = new DefectProductWrapper();
                 product.Id = line.Product__c;
                 product.ProductName = line.Product__r.Name;
                 product.Quantity = line.Quantity__c;
-
                 products.add(product);
             }
 
             return products;
         } catch (Exception e) {
-            throw new AuraHandledException(
-                'Error fetching order products: ' + e.getMessage()
-            );
+            throw new AuraHandledException('Error fetching order products: ' + e.getMessage());
         }
     }
 
@@ -451,34 +388,14 @@ private static Map<Id, String> getLatestImageUrlsByRecordId(
         Id outletId
     ) {
         try {
-            if (customerId == null) {
-                throw new AuraHandledException('Customer is required.');
-            }
-
-            if (orderId == null) {
-                throw new AuraHandledException('Order is required.');
-            }
-
-            if (productId == null) {
-                throw new AuraHandledException('Product is required.');
-            }
-
-            if (outletId == null) {
-                throw new AuraHandledException('Outlet is required.');
-            }
-
-            if (String.isBlank(defectType)) {
-                throw new AuraHandledException('Defect Type is required.');
-            }
-
-            if (quantity == null || quantity <= 0) {
-                throw new AuraHandledException(
-                    'Quantity must be greater than 0.'
-                );
-            }
+            if (customerId == null) throw new AuraHandledException('Customer is required.');
+            if (orderId == null) throw new AuraHandledException('Order is required.');
+            if (productId == null) throw new AuraHandledException('Product is required.');
+            if (outletId == null) throw new AuraHandledException('Outlet is required.');
+            if (String.isBlank(defectType)) throw new AuraHandledException('Defect Type is required.');
+            if (quantity == null || quantity <= 0) throw new AuraHandledException('Quantity must be greater than 0.');
 
             Defect_Case__c defectCase = new Defect_Case__c();
-
             defectCase.Customer__c = customerId;
             defectCase.Order__c = orderId;
             defectCase.Outlet__c = outletId;
@@ -488,27 +405,18 @@ private static Map<Id, String> getLatestImageUrlsByRecordId(
             defectCase.Reported_Date__c = Date.today();
 
             insert defectCase;
-
             return defectCase.Id;
         } catch (AuraHandledException e) {
             throw e;
         } catch (Exception e) {
-            throw new AuraHandledException(
-                'Error creating defect case: ' + e.getMessage()
-            );
+            throw new AuraHandledException('Error creating defect case: ' + e.getMessage());
         }
     }
 
-    // ============================================================
-    // MARK ORDER AS DELIVERED / PAID (called when Generate Invoice
-    // is clicked in the POS console)
-    // ============================================================
     @AuraEnabled
     public static void updateOrderStatusOnInvoice(Id orderId) {
         try {
-            if (orderId == null) {
-                throw new AuraHandledException('Order Id is required.');
-            }
+            if (orderId == null) throw new AuraHandledException('Order Id is required.');
 
             Order_POC__c orderRecord = new Order_POC__c(
                 Id = orderId,
@@ -520,9 +428,7 @@ private static Map<Id, String> getLatestImageUrlsByRecordId(
         } catch (AuraHandledException e) {
             throw e;
         } catch (Exception e) {
-            throw new AuraHandledException(
-                'Error updating order status: ' + e.getMessage()
-            );
+            throw new AuraHandledException('Error updating order status: ' + e.getMessage());
         }
     }
 }

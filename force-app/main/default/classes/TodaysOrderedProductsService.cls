@@ -5,10 +5,6 @@
  * Lightning or Experience Cloud portal) sees every product ordered today at
  * that outlet, not just orders they personally own or that were shared with
  * them.
- *
- * Deliberately scoped to only this one read: TodayOrderCreationController
- * stays "with sharing" as before, this class is not meant to be extended
- * with other queries.
  */
 public without sharing class TodaysOrderedProductsService {
 
@@ -40,6 +36,21 @@ public without sharing class TodaysOrderedProductsService {
         ];
 
         Set<Id> seenInventoryIds = new Set<Id>();
+        Set<Id> variantIds = new Set<Id>();
+
+        for (Order_Line_Item__c line : lines) {
+            if (line.Outlet_Inventory_Line_Item__c != null && !seenInventoryIds.contains(line.Outlet_Inventory_Line_Item__c)) {
+                seenInventoryIds.add(line.Outlet_Inventory_Line_Item__c);
+                if (line.Product_Varient__c != null) {
+                    variantIds.add(line.Product_Varient__c);
+                }
+            }
+        }
+
+        // Fetch public ContentDistribution image URLs using the shared helper
+        Map<Id, String> imageUrlsByVariantId = WarehouseInventoryHelper.getImageUrlsByVariantId(variantIds);
+
+        seenInventoryIds.clear();
 
         for (Order_Line_Item__c line : lines) {
 
@@ -63,6 +74,9 @@ public without sharing class TodaysOrderedProductsService {
             row.size = line.Product_Varient__r != null ? line.Product_Varient__r.Size__c : '';
             row.mrp = line.Product__r != null ? line.Product__r.MRP__c : 0;
             row.quantityAvailable = line.Outlet_Inventory_Line_Item__r != null ? line.Outlet_Inventory_Line_Item__r.Quantity__c : 0;
+            
+            // Populate the public image link
+            row.imageUrl = line.Product_Varient__c != null ? imageUrlsByVariantId.get(line.Product_Varient__c) : null;
 
             products.add(row);
 
