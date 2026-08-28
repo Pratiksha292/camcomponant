@@ -1,0 +1,516 @@
+<template>
+
+    <div class="calculator-container">
+
+        <!-- =====================================================
+             TOP ACTION / NAVIGATION
+        ====================================================== -->
+        <div class="slds-m-bottom_medium">
+            <lightning-button
+                label="Back to Dashboard"
+                icon-name="utility:back"
+                variant="neutral"
+                onclick={handleBackToDashboard}>
+            </lightning-button>
+        </div>
+
+        <!-- =====================================================
+             HEADER
+        ====================================================== -->
+
+        <div class="calculator-header">
+
+            <div class="header-icon">
+                <lightning-icon
+                    icon-name="utility:product"
+                    alternative-text="Fabric">
+                </lightning-icon>
+            </div>
+
+            <div class="header-content">
+
+                <h1>Fabric Production Calculator</h1>
+
+                <p>
+                    Select a product, variant and fabric to calculate
+                    how many pieces can be produced.
+                </p>
+
+            </div>
+
+        </div>
+
+
+        <!-- =====================================================
+             CALCULATOR CARD
+        ====================================================== -->
+
+        <div class="calculator-card">
+
+
+            <!-- =================================================
+                 STEP 1 - PRODUCT
+            ================================================== -->
+
+            <div class="section-title">
+
+                <div class="step-number">
+                    1
+                </div>
+
+                <div>
+                    <h2>Select Product</h2>
+
+                    <p>
+                        Select the product you want to produce.
+                    </p>
+                </div>
+
+            </div>
+
+
+            <lightning-combobox
+                name="product"
+                label="Product"
+                value={selectedProductId}
+                options={productOptions}
+                placeholder="Select Product"
+                onchange={handleProductChange}
+                required>
+            </lightning-combobox>
+
+
+            <!-- =================================================
+                 STEP 2 - VARIANT
+            ================================================== -->
+
+            <template if:true={showVariantSection}>
+
+                <div class="section-title second-section">
+
+                    <div class="step-number">
+                        2
+                    </div>
+
+                    <div>
+                        <h2>Select Product Variant</h2>
+
+                        <p>
+                            Select the exact variant you want to produce.
+                        </p>
+                    </div>
+
+                </div>
+
+
+                <lightning-combobox
+                    name="variant"
+                    label="Product Variant"
+                    value={selectedVariantId}
+                    options={variantOptions}
+                    placeholder="Select Product Variant"
+                    onchange={handleVariantChange}
+                    required>
+                </lightning-combobox>
+
+
+                <!-- VARIANT INFORMATION -->
+
+                <template if:true={selectedVariant}>
+
+                    <div class="variant-info">
+
+                        <div class="info-item">
+
+                            <span class="info-label">
+                                VARIANT
+                            </span>
+
+                            <span class="info-value">
+                                {selectedVariant.Name}
+                            </span>
+
+                        </div>
+
+
+                        <div class="info-item">
+
+                            <span class="info-label">
+                                SIZE
+                            </span>
+
+                            <span class="info-value">
+                                {selectedVariant.Size__c}
+                            </span>
+
+                        </div>
+
+
+                        <div class="info-item">
+
+                            <span class="info-label">
+                                COLOUR
+                            </span>
+
+                            <span class="info-value">
+                                {selectedVariant.Colour__c}
+                            </span>
+
+                        </div>
+
+
+                        <div class="info-item">
+
+                            <span class="info-label">
+                                SKU
+                            </span>
+
+                            <span class="info-value">
+                                {selectedVariant.SKU__c}
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                </template>
+
+            </template>
+
+
+            <!-- =================================================
+                 STEP 3 - FABRIC
+            ================================================== -->
+
+            <template if:true={showFabricSection}>
+
+                <div class="section-title second-section">
+
+                    <div class="step-number">
+                        3
+                    </div>
+
+                    <div>
+
+                        <h2>Fabric Details</h2>
+
+                        <p>
+                            Select the fabric being provided.
+                        </p>
+
+                    </div>
+
+                </div>
+
+
+                <!-- FABRIC TYPE -->
+
+                <lightning-combobox
+                    name="fabricType"
+                    label="Fabric Type"
+                    value={selectedFabricType}
+                    options={fabricTypeOptions}
+                    placeholder="Select Fabric Type"
+                    onchange={handleFabricTypeChange}
+                    required>
+                </lightning-combobox>
+
+
+                <!-- FABRIC REQUIRED -->
+
+                <div class="consumption-box">
+
+                    <div class="consumption-icon">
+
+                        <lightning-icon
+                            icon-name="utility:ruler_straight"
+                            alternative-text="Fabric">
+                        </lightning-icon>
+
+                    </div>
+
+
+                    <div class="consumption-content">
+
+                        <span>
+                            Fabric Required Per Piece
+                        </span>
+
+
+                        <template if:true={fabricRequiredPerPiece}>
+
+                            <strong>
+                                {fabricRequiredPerPiece}
+                            </strong>
+
+                            <small>
+                                Meter (M) per piece
+                            </small>
+
+                        </template>
+
+
+                        <template if:false={fabricRequiredPerPiece}>
+
+                            <strong class="not-configured">
+                                Not Available
+                            </strong>
+
+                            <small>
+                                Fabric requirement is not configured
+                                for this Product Variant.
+                            </small>
+
+                        </template>
+
+                    </div>
+
+                </div>
+
+            </template>
+
+
+            <!-- =================================================
+                 STEP 4 - FABRIC PROVIDED
+            ================================================== -->
+
+            <template if:true={showFabricSection}>
+
+                <div class="section-title second-section">
+
+                    <div class="step-number">
+                        4
+                    </div>
+
+                    <div>
+
+                        <h2>Fabric Provided</h2>
+
+                        <p>
+                            Enter the amount of fabric available
+                            for production.
+                        </p>
+
+                    </div>
+
+                </div>
+
+
+                <lightning-input
+                    type="number"
+                    name="fabricProvided"
+                    label="Fabric Provided"
+                    value={fabricProvided}
+                    min="0"
+                    step="0.01"
+                    onchange={handleFabricProvidedChange}
+                    required>
+                </lightning-input>
+
+
+                <div class="unit-label">
+                    Unit: Meter (M)
+                </div>
+
+
+                <!-- =================================================
+                     CALCULATE BUTTON
+                ================================================== -->
+
+                <div class="button-container">
+
+                    <lightning-button
+                        variant="brand"
+                        label="Calculate Production"
+                        icon-name="utility:formula"
+                        onclick={calculateProduction}
+                        disabled={calculateDisabled}>
+                    </lightning-button>
+
+                </div>
+
+            </template>
+
+
+            <!-- =================================================
+                 ERROR
+            ================================================== -->
+
+            <template if:true={errorMessage}>
+
+                <div class="error-box">
+
+                    <lightning-icon
+                        icon-name="utility:error"
+                        alternative-text="Error">
+                    </lightning-icon>
+
+                    <span>
+                        {errorMessage}
+                    </span>
+
+                </div>
+
+            </template>
+
+        </div>
+
+
+        <!-- =====================================================
+             RESULT
+        ====================================================== -->
+
+        <template if:true={showResult}>
+
+            <div class="result-card">
+
+
+                <!-- RESULT HEADER -->
+
+                <div class="result-header">
+
+                    <div>
+
+                        <div class="result-label">
+                            PRODUCTION RESULT
+                        </div>
+
+                        <h2>
+                            Production Capacity
+                        </h2>
+
+                    </div>
+
+
+                    <div class="result-icon">
+
+                        <lightning-icon
+                            icon-name="utility:success"
+                            alternative-text="Success">
+                        </lightning-icon>
+
+                    </div>
+
+                </div>
+
+
+                <!-- MAIN RESULT -->
+
+                <div class="pieces-result">
+
+                    <span class="pieces-number">
+                        {piecesProduced}
+                    </span>
+
+                    <span class="pieces-text">
+                        PIECES
+                    </span>
+
+                    <p>
+                        can be produced from the provided fabric
+                    </p>
+
+                </div>
+
+
+                <!-- RESULT DETAILS -->
+
+                <div class="result-details">
+
+
+                    <div class="result-detail">
+
+                        <span>
+                            Product
+                        </span>
+
+                        <strong>
+                            {selectedProductName}
+                        </strong>
+
+                    </div>
+
+
+                    <div class="result-detail">
+
+                        <span>
+                            Variant
+                        </span>
+
+                        <strong>
+                            {selectedVariant.Name}
+                        </strong>
+
+                    </div>
+
+
+                    <div class="result-detail">
+
+                        <span>
+                            Fabric Type
+                        </span>
+
+                        <strong>
+                            {selectedFabricType}
+                        </strong>
+
+                    </div>
+
+
+                    <div class="result-detail">
+
+                        <span>
+                            Fabric Required / Piece
+                        </span>
+
+                        <strong>
+                            {fabricRequiredPerPiece} M
+                        </strong>
+
+                    </div>
+
+
+                    <div class="result-detail">
+
+                        <span>
+                            Fabric Provided
+                        </span>
+
+                        <strong>
+                            {fabricProvided} M
+                        </strong>
+
+                    </div>
+
+                </div>
+
+
+                <!-- REMAINING FABRIC -->
+
+                <div class="remaining-box">
+
+                    <div>
+
+                        <span>
+                            Remaining Fabric
+                        </span>
+
+                        <small>
+                            Fabric left after producing {piecesProduced} pieces
+                        </small>
+
+                    </div>
+
+                    <strong>
+                        {remainingFabric} M
+                    </strong>
+
+                </div>
+
+            </div>
+
+        </template>
+
+    </div>
+
+</template>

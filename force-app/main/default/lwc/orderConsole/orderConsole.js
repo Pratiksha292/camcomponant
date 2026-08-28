@@ -5,6 +5,7 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import searchOutlet from '@salesforce/apex/OrderConsoleController.searchOutlet';
 import createOrderApex from '@salesforce/apex/OrderCreationController.createOrder';
 import getRecentOrders from '@salesforce/apex/OrderConsoleController.getRecentOrders';
+import getOrderDetail from '@salesforce/apex/OrderConsoleController.getOrderDetail';
 import findProductByBarcode from '@salesforce/apex/ScanBarcodeController.findProductByBarcode';
 import updateOrderStatusOnInvoice from '@salesforce/apex/OrderConsoleController.updateOrderStatusOnInvoice';
 import getCurrentUserOutlet from '@salesforce/apex/OrderConsoleController.getCurrentUserOutlet';
@@ -714,11 +715,9 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
         const invoiceId = this.createdInvoiceId;
 
         try {
-            // 1. Fire status update in the background
             updateOrderStatusOnInvoice({ orderId: this.createdOrderId })
                 .catch(e => console.warn('Order status update warning:', e));
 
-            // 2. Generate PDF and get direct download URL
             const fileResult = await generateAndSaveInvoiceFile({ invoiceId });
             const url = fileResult?.downloadUrl || fileResult?.publicUrl;
 
@@ -726,10 +725,8 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
                 throw new Error('Invoice file was generated but no URL was returned.');
             }
 
-            // 3. Open directly in browser
             window.open(url, '_blank');
 
-            // 4. Reset screen
             this.resetOrderConsole();
             this.showToast(
                 'Invoice Generated',
@@ -782,15 +779,15 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
 
         const selectedOrder = this.recentOrders.find(order => order.Id === orderId);
 
-        if (!selectedOrder) {
-            this.showToast('Error', 'Selected order could not be found.', 'error');
-            return;
-        }
-
-        this.selectedReturnOrderId = selectedOrder.Id;
-        this.selectedReturnCustomerId = selectedOrder.CustomerId || this.selectedCustomerId;
+        this.selectedReturnOrderId = orderId;
+        this.selectedReturnCustomerId = selectedOrder ? (selectedOrder.CustomerId || this.selectedCustomerId) : (this.orderDetail ? this.orderDetail.customerName : this.selectedCustomerId);
         this.selectedReturnOutletId = this.selectedOutletId;
-        this.selectedReturnOrderTotal = Number(selectedOrder.TotalAmount) || 0;
+        this.selectedReturnOrderTotal = selectedOrder ? (Number(selectedOrder.TotalAmount) || 0) : (this.orderDetail ? (Number(this.orderDetail.netAmount) || 0) : 0);
+
+        // Automatically close both parent modals so only Return/Exchange opens
+        this.isRecentOrdersOpen = false;
+        this.isOrderDetailOpen = false;
+
         this.showReturnExchange = true;
     }
 
@@ -799,9 +796,14 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
         this.selectedReturnOrderTotal = 0;
     }
 
+    handleReturnProcessed(event) {
+        this.showReturnExchange = false;
+        this.fetchRecentOrders();
+    }
+
 
     // =====================================================
-    // SHOW INVOICE (from Recent Orders row & Details modal)
+    // SHOW INVOICE
     // =====================================================
 
     async handleShowInvoice(event) {
@@ -846,19 +848,21 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
             return;
         }
 
+        // Close the Recent Orders list modal
+        this.isRecentOrdersOpen = false;
+
         this.orderDetail = null;
         this.isOrderDetailOpen = true;
         this.isLoadingOrderDetail = true;
 
-        getRecentOrders({
-            outletId: this.selectedOutletId,
-            customerSearchText: ''
+        getOrderDetail({
+            orderId: orderId
         })
             .then(result => {
-                this.orderDetail = (result || []).find(order => order.Id === orderId);
-                if (!this.orderDetail) {
+                if (!result) {
                     throw new Error('Order details were not found.');
                 }
+                this.orderDetail = result;
             })
             .catch(error => {
                 console.error('Error loading order detail:', error);
@@ -887,10 +891,6 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
         );
     }
 
-    handleReturnProcessed(event) {
-        this.showReturnExchange = false;
-        this.fetchRecentOrders();
-    }
 
     handleDefectCaseCreated(event) {
         this.fetchRecentOrders();

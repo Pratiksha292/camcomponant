@@ -1,0 +1,1375 @@
+<template>
+    <lightning-card>
+
+        <!-- =====================================================
+             DASHBOARD OVERVIEW (HOME)
+        ====================================================== -->
+        <template if:false={selectedTile}>
+            <div class="warehouse-page">
+
+                <!-- DASHBOARD HEADER -->
+                <div class="dashboard-header">
+                    <div class="header-left">
+                        <div class="header-icon">
+                            <lightning-icon
+                                icon-name="standard:product"
+                                size="medium">
+                            </lightning-icon>
+                        </div>
+                        <div>
+                            <h1>Warehouse Management</h1>
+                            <p>Manage products, inventory, requests, shipments and warehouse operations</p>
+                        </div>
+                    </div>
+                    <div class="header-badge">
+                        <lightning-icon
+                            icon-name="utility:check"
+                            size="x-small">
+                        </lightning-icon>
+                        <span>Warehouse Operations</span>
+                    </div>
+                </div>
+
+                <!-- DASHBOARD TITLE -->
+                <div class="section-heading">
+                    <div>
+                        <h2>Warehouse Overview</h2>
+                        <p>Select an area to manage warehouse operations</p>
+                    </div>
+                </div>
+
+                <!-- DASHBOARD TILES -->
+                <div class="dashboard-grid">
+                    <template for:each={dashboardTiles} for:item="tile">
+                        <div
+                            key={tile.id}
+                            class={tile.cssClass}
+                            data-name={tile.name}
+                            onclick={handleTileClick}>
+
+                            <div class="tile-top">
+                                <div class="tile-icon">
+                                    <lightning-icon
+                                        icon-name={tile.icon}
+                                        size="medium">
+                                    </lightning-icon>
+                                </div>
+                                <span class="tile-arrow">→</span>
+                            </div>
+
+                            <div class="tile-content">
+                                <h3>{tile.title}</h3>
+                                <p>{tile.description}</p>
+                            </div>
+
+                            <div class="tile-footer">
+                                <span>{tile.footer}</span>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+            </div>
+        </template>
+
+
+        <!-- =====================================================
+             DETAIL SCREEN
+        ====================================================== -->
+        <template if:true={selectedTile}>
+            <div class="detail-page">
+
+                <!-- FABRIC CALCULATOR -->
+                <template if:true={showFabricCalculator}>
+                    <c-fabric-component onbacktodashboard={handleBack}></c-fabric-component>
+                </template>
+
+                <!-- PRODUCTS -->
+                <template if:true={showProducts}>
+                    <div class="products-section">
+
+                        <div class="slds-m-bottom_medium">
+                            <lightning-button
+                                label="Back to Dashboard"
+                                icon-name="utility:back"
+                                onclick={handleBack}>
+                            </lightning-button>
+                        </div>
+
+                        <!-- CATALOGS -->
+                        <div class="sub-heading">
+                            <lightning-icon
+                                icon-name="standard:catalog"
+                                size="small">
+                            </lightning-icon>
+                            <h3>Catalogs</h3>
+                        </div>
+
+                        <div class="catalog-grid">
+                            <template for:each={catalogs} for:item="catalog">
+                                <button
+                                    key={catalog.Id}
+                                    class="catalog-card"
+                                    data-id={catalog.Id}
+                                    data-name={catalog.Name}
+                                    onclick={handleCatalogClick}>
+
+                                    <div class="catalog-icon">
+                                        <lightning-icon
+                                            icon-name="standard:catalog"
+                                            size="small">
+                                        </lightning-icon>
+                                    </div>
+
+                                    <div class="catalog-info">
+                                        <span class="card-label">CATALOG</span>
+                                        <strong>{catalog.Name}</strong>
+                                    </div>
+
+                                    <span class="card-arrow">→</span>
+                                </button>
+                            </template>
+                        </div>
+
+                        <!-- PRODUCTS GRID -->
+                        <template if:true={selectedCatalogId}>
+                            <div class="sub-heading product-heading">
+                                <lightning-icon
+                                    icon-name="standard:product"
+                                    size="small">
+                                </lightning-icon>
+                                <h3>Products</h3>
+                            </div>
+
+                            <div class="product-toolbar">
+                                <div class="product-count">
+                                    <span>Products</span>
+                                    <strong>{products.length}</strong>
+                                </div>
+
+                                <div class="product-sort">
+                                    <lightning-combobox
+                                        label="Sort By"
+                                        variant="label-hidden"
+                                        value={sortBy}
+                                        options={sortOptions}
+                                        onchange={handleSortChange}>
+                                    </lightning-combobox>
+                                </div>
+
+                                <lightning-button
+                                    label="Add Product / Variant"
+                                    variant="brand"
+                                    icon-name="utility:add"
+                                    onclick={handleOpenProductModal}>
+                                </lightning-button>
+                            </div>
+
+                            <template if:true={productsWithImages.length}>
+                                <div class="product-grid">
+                                    <template for:each={productsWithImages} for:item="product">
+                                        <button
+                                            key={product.Id}
+                                            class="product-card"
+                                            data-id={product.Id}
+                                            onclick={handleProductClick}>
+
+                                            <div class="product-image-container">
+                                                <img
+                                                    src={product.imageUrl}
+                                                    alt={product.Name}
+                                                    class="product-image"
+                                                />
+                                            </div>
+
+                                            <div class="product-info">
+                                                <span class="card-label">PRODUCT</span>
+                                                <strong class="product-name">{product.Name}</strong>
+                                            </div>
+
+                                            <span class="card-arrow">→</span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </template>
+
+                            <template if:false={productsWithImages.length}>
+                                <div class="empty-inventory">
+                                    <lightning-icon
+                                        icon-name="utility:info"
+                                        size="small">
+                                    </lightning-icon>
+                                    <div>
+                                        <strong>No products found</strong>
+                                        <p>No products are available in this catalog.</p>
+                                    </div>
+                                </div>
+                            </template>
+                        </template>
+
+                        <!-- PRODUCT VARIANTS -->
+                        <template if:true={selectedProductId}>
+                            <div class="sub-heading variant-heading">
+                                <lightning-icon
+                                    icon-name="standard:product_item"
+                                    size="small">
+                                </lightning-icon>
+                                <h3>Product Variants</h3>
+                            </div>
+
+                            <div class="variant-grid">
+                                <template for:each={productVariants} for:item="variant">
+                                    <button
+                                        key={variant.Id}
+                                        class="variant-card"
+                                        data-id={variant.Id}
+                                        onclick={handleVariantClick}>
+
+                                        <div class="variant-icon">
+                                            <lightning-icon
+                                                icon-name="standard:product_item"
+                                                size="small">
+                                            </lightning-icon>
+                                        </div>
+
+                                        <div class="variant-info">
+                                            <span class="card-label">Product</span>
+                                            <strong>{variant.productName}</strong>
+                                            <strong>{variant.displayName}</strong>
+                                            <span>Size: {variant.Size__c}</span>
+                                        </div>
+
+                                        <span class="card-arrow">→</span>
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+
+                        <!-- SELECTED VARIANT -->
+                        <template if:true={selectedVariant}>
+                            <div class="variant-panel">
+                                <div class="panel-header">
+                                    <div>
+                                        <span>SELECTED PRODUCT VARIANT</span>
+                                        <h2>{selectedVariant.displayName}</h2>
+                                    </div>
+                                    <div class="variant-status">Active</div>
+                                </div>
+
+                                <div class="info-grid">
+                                    <div class="info-box">
+                                        <div class="info-icon">
+                                            <lightning-icon
+                                                icon-name="utility:color_swatch"
+                                                size="small">
+                                            </lightning-icon>
+                                        </div>
+                                        <div class="info-content">
+                                            <span>Color</span>
+                                            <strong>{selectedVariant.Colour__c}</strong>
+                                        </div>
+                                    </div>
+
+                                    <div class="info-box">
+                                        <div class="info-icon">
+                                            <lightning-icon
+                                                icon-name="utility:apps"
+                                                size="small">
+                                            </lightning-icon>
+                                        </div>
+                                        <div class="info-content">
+                                            <span>Size</span>
+                                            <strong>{selectedVariant.Size__c}</strong>
+                                        </div>
+                                    </div>
+
+                                    <div class="info-box">
+                                        <div class="info-icon">
+                                            <lightning-icon
+                                                icon-name="utility:scan"
+                                                size="small">
+                                            </lightning-icon>
+                                        </div>
+                                        <div class="info-content">
+                                            <span>Barcode</span>
+                                            <strong>{selectedVariant.Barcode__c}</strong>
+                                        </div>
+                                    </div>
+
+                                    <div class="info-box">
+                                        <div class="info-icon">
+                                            <lightning-icon
+                                                icon-name="utility:product_workspace"
+                                                size="small">
+                                            </lightning-icon>
+                                        </div>
+                                        <div class="info-content">
+                                            <span>SKU</span>
+                                            <strong>{selectedVariant.SKU__c}</strong>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- OUTLET ORDER LIMITS & RECEIVE STOCK -->
+                                <div class="variant-actions-grid">
+                                    <div class="order-limits-section">
+                                        <div class="order-limits-header">
+                                            <div>
+                                                <h3>Outlet Order Limit</h3>
+                                                <p>Set the minimum and maximum quantity that an outlet can request for this variant.</p>
+                                            </div>
+                                            <lightning-icon
+                                                icon-name="utility:settings"
+                                                size="small">
+                                            </lightning-icon>
+                                        </div>
+
+                                        <div class="order-limits-grid">
+                                            <div class="form-card">
+                                                <lightning-input
+                                                    type="number"
+                                                    label="Minimum Order Quantity"
+                                                    value={minimumOrderQuantity}
+                                                    onchange={handleMinimumOrderQuantityChange}
+                                                    min="0"
+                                                    step="1"
+                                                    placeholder="Example: 5">
+                                                </lightning-input>
+                                            </div>
+
+                                            <div class="form-card">
+                                                <lightning-input
+                                                    type="number"
+                                                    label="Maximum Order Quantity"
+                                                    value={maximumOrderQuantity}
+                                                    onchange={handleMaximumOrderQuantityChange}
+                                                    min="0"
+                                                    step="1"
+                                                    placeholder="Example: 10">
+                                                </lightning-input>
+                                            </div>
+                                        </div>
+
+                                        <div class="submit-container">
+                                            <lightning-button
+                                                variant="brand"
+                                                label="Save Order Limits"
+                                                icon-name="utility:save"
+                                                icon-position="left"
+                                                onclick={handleSaveOrderLimits}
+                                                disabled={isSavingOrderLimits}>
+                                            </lightning-button>
+                                        </div>
+                                    </div>
+
+                                    <div class="receive-section">
+                                        <div class="receive-header">
+                                            <div>
+                                                <h3>Receive Stock</h3>
+                                                <p>Add received stock to the selected warehouse.</p>
+                                            </div>
+                                        </div>
+
+                                        <div class="receive-grid">
+                                            <div class="form-card">
+                                                <lightning-combobox
+                                                    name="warehouse"
+                                                    label="Warehouse"
+                                                    value={warehouseId}
+                                                    options={warehouseOptions}
+                                                    onchange={handleWarehouseChange}
+                                                    placeholder="Select Warehouse">
+                                                </lightning-combobox>
+                                            </div>
+
+                                            <div class="form-card">
+                                                <lightning-input
+                                                    label="Received Quantity"
+                                                    type="number"
+                                                    value={receivedQuantity}
+                                                    onchange={handleQuantityChange}
+                                                    min="1"
+                                                    placeholder="Enter quantity">
+                                                </lightning-input>
+                                            </div>
+                                        </div>
+
+                                        <div class="submit-container">
+                                            <lightning-button
+                                                variant="brand"
+                                                label="Receive Stock"
+                                                icon-name="utility:add"
+                                                icon-position="left"
+                                                onclick={handleSubmit}>
+                                            </lightning-button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- INVENTORY INFO -->
+                                <div class="inventory-panel">
+                                    <div class="inventory-header">
+                                        <div>
+                                            <h3>Inventory Information</h3>
+                                            <p>Current warehouse stock</p>
+                                        </div>
+                                        <lightning-icon
+                                            icon-name="standard:product_item"
+                                            size="small">
+                                        </lightning-icon>
+                                    </div>
+
+                                    <template if:true={inventoryRecords.length}>
+                                        <div class="inventory-list">
+                                            <template for:each={inventoryRecords} for:item="inventory">
+                                                <div key={inventory.Id} class="inventory-row">
+                                                    <div>
+                                                        <span>Available Quantity</span>
+                                                        <strong>{inventory.Available_Quantity__c}</strong>
+                                                    </div>
+
+                                                    <div>
+                                                        <span>Warehouse</span>
+                                                        <p>
+                                                            <strong>{inventory.Warehouse__r.Name}</strong>
+                                                        </p>
+                                                    </div>
+
+                                                    <div class="stock-badge">
+                                                        <span>In Stock</span>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </template>
+
+                                    <template if:false={inventoryRecords.length}>
+                                        <div class="empty-inventory">
+                                            <lightning-icon
+                                                icon-name="utility:info"
+                                                size="small">
+                                            </lightning-icon>
+                                            <div>
+                                                <strong>No inventory record found</strong>
+                                                <p>Receive stock using the form above to create warehouse inventory.</p>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
+                <!-- PRODUCT REQUESTS -->
+                <template if:true={showRequests}>
+                    <div class="requests-section">
+
+                        <div class="slds-m-bottom_medium">
+                            <lightning-button
+                                label="Back to Dashboard"
+                                icon-name="utility:back"
+                                onclick={handleBack}>
+                            </lightning-button>
+                        </div>
+
+                        <template if:true={groupedStockRequests.length}>
+                            <div class="request-table-container">
+                                <table class="request-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Request No</th>
+                                            <th>Outlet</th>
+                                            <th>Product</th>
+                                            <th>Variant</th>
+                                            <th>Requested Quantity</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template for:each={groupedStockRequests} for:item="request">
+                                            <tr key={request.id}>
+                                                <td>
+                                                    <strong>{request.requestName}</strong>
+                                                </td>
+
+                                                <td>{request.outletName}</td>
+
+                                                <td>
+                                                    <template if:true={request.isSingleProduct}>
+                                                        {request.singleProductName}
+                                                    </template>
+                                                    <template if:false={request.isSingleProduct}>
+                                                        {request.products.length} Product(s)
+                                                    </template>
+                                                </td>
+
+                                                <td>
+                                                    <template if:true={request.isSingleProduct}>
+                                                        {request.singleVariantName}
+                                                    </template>
+                                                    <template if:false={request.isSingleProduct}>
+                                                        <template if:true={request.isExpanded}>
+                                                            <lightning-button
+                                                                label="Hide Products"
+                                                                variant="brand-outline"
+                                                                data-id={request.id}
+                                                                onclick={handleViewRequestProducts}>
+                                                            </lightning-button>
+                                                        </template>
+                                                        <template if:false={request.isExpanded}>
+                                                            <lightning-button
+                                                                label="View Products"
+                                                                variant="brand-outline"
+                                                                data-id={request.id}
+                                                                onclick={handleViewRequestProducts}>
+                                                            </lightning-button>
+                                                        </template>
+                                                    </template>
+                                                </td>
+
+                                                <td class="requested-quantity-cell">
+                                                    <strong>{request.totalRequestedQuantity}</strong>
+                                                </td>
+
+                                                <td class="request-action-cell">
+                                                    <div class="request-action-wrapper">
+                                                        <lightning-button
+                                                            label="Create Proforma Invoice"
+                                                            variant="brand-outline"
+                                                            data-id={request.id}
+                                                            onclick={handleCreateProforma}>
+                                                        </lightning-button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+
+                                            <template if:true={request.isExpanded}>
+                                                <tr key={request.id}>
+                                                    <td colspan="6">
+                                                        <div class="request-products-container">
+                                                            <div class="request-products-title">
+                                                                Products in {request.requestName}
+                                                            </div>
+                                                            <table class="request-products-table">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th>Product</th>
+                                                                        <th>Variant</th>
+                                                                        <th>Requested Quantity</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    <template for:each={request.products} for:item="product">
+                                                                        <tr key={product.Id}>
+                                                                            <td>{product.productName}</td>
+                                                                            <td>{product.variantName}</td>
+                                                                            <td>{product.requestedQuantity}</td>
+                                                                        </tr>
+                                                                    </template>
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+
+                        <template if:false={groupedStockRequests.length}>
+                            <div class="empty-inventory">
+                                <lightning-icon
+                                    icon-name="utility:info"
+                                    size="small">
+                                </lightning-icon>
+                                <div>
+                                    <strong>No product requests found</strong>
+                                    <p>There are currently no product requests from outlets.</p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
+                <!-- INVENTORY -->
+                <template if:true={showInventory}>
+
+                    <div class="slds-m-bottom_medium">
+                        <lightning-button
+                            label="Back to Dashboard"
+                            icon-name="utility:back"
+                            onclick={handleBack}>
+                        </lightning-button>
+                    </div>
+
+                    <div class="inventory-filters">
+                        <div class="inventory-search">
+                            <lightning-input
+                                type="search"
+                                label="Search Inventory"
+                                placeholder="Search product, variant or SKU..."
+                                value={inventoryProductSearch}
+                                onchange={handleInventoryProductSearch}>
+                            </lightning-input>
+                        </div>
+
+                        <div class="inventory-product-filter">
+                            <lightning-combobox
+                                label="Filter by Product"
+                                value={inventoryProductFilter}
+                                options={inventoryProductOptions}
+                                onchange={handleInventoryProductFilter}>
+                            </lightning-combobox>
+                        </div>
+
+                        <div class="inventory-status-filter">
+                            <lightning-combobox
+                                label="Stock Status"
+                                value={inventoryFilter}
+                                options={inventoryFilterOptions}
+                                onchange={handleInventoryFilter}>
+                            </lightning-combobox>
+                        </div>
+                    </div>
+
+                    <template if:true={filteredInventoryRecords.length}>
+                        <div class="inventory-table-container">
+                            <table class="inventory-table">
+                                <thead>
+                                    <tr>
+                                        <th>Warehouse</th>
+                                        <th>Product Variant</th>
+                                        <th>Size</th>
+                                        <th>Color</th>
+                                        <th>SKU</th>
+                                        <th>Available Quantity</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template for:each={filteredInventoryRecords} for:item="inventory">
+                                        <tr key={inventory.Id}>
+                                            <td>
+                                                <strong>{inventory.Warehouse__r.Name}</strong>
+                                            </td>
+                                            <td>
+                                                <strong>{inventory.variantDisplayName}</strong>
+                                            </td>
+                                            <td>{inventory.Product_Varient__r.Size__c}</td>
+                                            <td>{inventory.Product_Varient__r.Colour__c}</td>
+                                            <td>{inventory.Product_Varient__r.SKU__c}</td>
+                                            <td>
+                                                <strong>{inventory.Available_Quantity__c}</strong>
+                                            </td>
+                                            <td>
+                                                <span class={inventory.statusClass}>
+                                                    {inventory.stockStatus}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </template>
+
+                    <template if:false={filteredInventoryRecords.length}>
+                        <div class="empty-inventory">
+                            <lightning-icon
+                                icon-name="utility:info"
+                                size="small">
+                            </lightning-icon>
+                            <div>
+                                <strong>No inventory records found</strong>
+                                <p>No warehouse inventory is currently available.</p>
+                            </div>
+                        </div>
+                    </template>
+                </template>
+
+                <!-- INVOICES -->
+                <template if:true={showInvoices}>
+                    <c-warehouse-invoices onbacktodashboard={handleBack}></c-warehouse-invoices>
+                </template>
+
+                <!-- SHIPMENTS -->
+                <template if:true={showShipments}>
+                    <c-shipments-warehouse onbacktodashboard={handleBack}></c-shipments-warehouse>
+                </template>
+
+                <!-- PAYMENTS -->
+                <template if:true={showPayments}>
+                    <div class="details-card">
+
+                        <div class="slds-m-bottom_medium">
+                            <lightning-button
+                                label="Back to Dashboard"
+                                icon-name="utility:back"
+                                onclick={handleBack}>
+                            </lightning-button>
+                        </div>
+
+                        <div class="section-header">
+                            <div>
+                                <h2 class="section-title">Payments</h2>
+                                <p class="section-subtitle">Payment transactions</p>
+                            </div>
+                        </div>
+
+                        <template if:true={payments.length}>
+                            <div class="table-container">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Payment No</th>
+                                            <th>Proforma Invoice</th>
+                                            <th>Invoice</th>
+                                            <th>Order</th>
+                                            <th>Outlet</th>
+                                            <th>Amount</th>
+                                            <th>Amount Paid</th>
+                                            <th>Payment Method</th>
+                                            <th>Payment Date</th>
+                                            <th>Payment Status</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template for:each={payments} for:item="payment">
+                                            <tr key={payment.Id}>
+                                                <td>
+                                                    <strong>{payment.Name}</strong>
+                                                </td>
+
+                                                <td>
+                                                    <template if:true={payment.Proforma_Invoice__r}>
+                                                        {payment.Proforma_Invoice__r.Name}
+                                                    </template>
+                                                    <template if:false={payment.Proforma_Invoice__r}>
+                                                        N/A
+                                                    </template>
+                                                </td>
+
+                                                <td>
+                                                    <template if:true={payment.Invoice__r}>
+                                                        {payment.Invoice__r.Name}
+                                                    </template>
+                                                    <template if:false={payment.Invoice__r}>
+                                                        N/A
+                                                    </template>
+                                                </td>
+
+                                                <td>
+                                                    <template if:true={payment.POC_Order__r}>
+                                                        {payment.POC_Order__r.Name}
+                                                    </template>
+                                                    <template if:false={payment.POC_Order__r}>
+                                                        N/A
+                                                    </template>
+                                                </td>
+
+                                                <td>
+                                                    <template if:true={payment.Outlet__r}>
+                                                        {payment.Outlet__r.Name}
+                                                    </template>
+                                                    <template if:false={payment.Outlet__r}>
+                                                        N/A
+                                                    </template>
+                                                </td>
+
+                                                <td>₹ {payment.Amount__c}</td>
+                                                <td>₹ {payment.Amount_Paid__c}</td>
+                                                <td>{payment.Payment_Methode__c}</td>
+                                                <td>{payment.Payment_Date__c}</td>
+
+                                                <td>
+                                                    <span class="status-badge">
+                                                        {payment.Payment_Status__c}
+                                                    </span>
+                                                </td>
+
+                                                <td>
+                                                    <template if:true={payment.isPaid}>
+                                                        <lightning-button
+                                                            label="Create Invoice"
+                                                            variant="brand"
+                                                            data-id={payment.Id}
+                                                            onclick={handleCreateInvoiceFromPayment}>
+                                                        </lightning-button>
+                                                    </template>
+                                                    <template if:false={payment.isPaid}>
+                                                        <span>Not Paid</span>
+                                                    </template>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+
+                        <template if:false={payments.length}>
+                            <div class="empty-state">
+                                <lightning-icon
+                                    icon-name="utility:money"
+                                    size="medium">
+                                </lightning-icon>
+                                <p>No payment records found.</p>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
+                <!-- REORDER PORTAL -->
+                <template if:true={showReorderPortalCatalog}>
+                    <section class="reorder-portal-section">
+
+                        <div class="slds-m-bottom_medium">
+                            <lightning-button
+                                label="Back to Dashboard"
+                                icon-name="utility:back"
+                                onclick={handleBack}>
+                            </lightning-button>
+                        </div>
+
+                        <div class="reorder-portal-header">
+                            <div class="reorder-header-left">
+                                <div class="reorder-main-icon">
+                                    <lightning-icon
+                                        icon-name="utility:refresh"
+                                        size="medium">
+                                    </lightning-icon>
+                                </div>
+                                <div>
+                                    <span class="reorder-eyebrow">WAREHOUSE INSIGHTS</span>
+                                    <h2 class="reorder-title">Reorder Portal</h2>
+                                    <p class="reorder-subtitle">Track frequently reordered products, variants and the outlets driving demand.</p>
+                                </div>
+                            </div>
+
+                            <div class="reorder-header-badge">
+                                <lightning-icon
+                                    icon-name="utility:chart"
+                                    size="x-small">
+                                </lightning-icon>
+                                <span>Demand Analysis</span>
+                            </div>
+                        </div>
+
+                        <div class="reorder-summary-grid">
+                            <div class="reorder-summary-card">
+                                <div class="summary-icon summary-icon-blue">
+                                    <lightning-icon
+                                        icon-name="utility:list"
+                                        size="small">
+                                    </lightning-icon>
+                                </div>
+                                <div class="summary-content">
+                                    <span class="summary-label">Reorder Records</span>
+                                    <strong class="summary-value">{reorderPortalData.length}</strong>
+                                    <span class="summary-description">Active demand records</span>
+                                </div>
+                            </div>
+
+                            <div class="reorder-summary-card">
+                                <div class="summary-icon summary-icon-purple">
+                                    <lightning-icon
+                                        icon-name="standard:product"
+                                        size="small">
+                                    </lightning-icon>
+                                </div>
+                                <div class="summary-content">
+                                    <span class="summary-label">Product Demand</span>
+                                    <strong class="summary-value summary-text">Product + Variant</strong>
+                                    <span class="summary-description">Track individual variants</span>
+                                </div>
+                            </div>
+
+                            <div class="reorder-summary-card">
+                                <div class="summary-icon summary-icon-green">
+                                    <lightning-icon
+                                        icon-name="standard:account"
+                                        size="small">
+                                    </lightning-icon>
+                                </div>
+                                <div class="summary-content">
+                                    <span class="summary-label">Outlet Demand</span>
+                                    <strong class="summary-value summary-text">Outlet Wise</strong>
+                                    <span class="summary-description">Identify demand sources</span>
+                                </div>
+                            </div>
+
+                            <div class="reorder-summary-card">
+                                <div class="summary-icon summary-icon-orange">
+                                    <lightning-icon
+                                        icon-name="utility:sort"
+                                        size="small">
+                                    </lightning-icon>
+                                </div>
+                                <div class="summary-content">
+                                    <span class="summary-label">Analysis</span>
+                                    <strong class="summary-value summary-text">Reorder Trends</strong>
+                                    <span class="summary-description">Sort and filter demand</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="reorder-toolbar-card">
+                            <div class="reorder-search-area">
+                                <div class="reorder-toolbar-icon">
+                                    <lightning-icon
+                                        icon-name="utility:search"
+                                        size="small">
+                                    </lightning-icon>
+                                </div>
+                                <div class="reorder-search-input">
+                                    <lightning-input
+                                        type="search"
+                                        variant="label-hidden"
+                                        placeholder="Search product, variant or outlet..."
+                                        value={reorderPortalSearchTerm}
+                                        onchange={handleReorderPortalSearch}>
+                                    </lightning-input>
+                                </div>
+                            </div>
+
+                            <div class="reorder-sort-area">
+                                <span class="sort-label">Sort By</span>
+                                <lightning-combobox
+                                    variant="label-hidden"
+                                    value={reorderPortalSortBy}
+                                    options={reorderPortalSortOptions}
+                                    onchange={handleReorderPortalSort}>
+                                </lightning-combobox>
+                            </div>
+                        </div>
+
+                        <template if:true={reorderPortalError}>
+                            <div class="reorder-error">
+                                <div class="reorder-error-icon">
+                                    <lightning-icon
+                                        icon-name="utility:error"
+                                        size="small">
+                                    </lightning-icon>
+                                </div>
+                                <div>
+                                    <strong>Unable to load reorder data</strong>
+                                    <p>{reorderPortalError}</p>
+                                </div>
+                            </div>
+                        </template>
+
+                        <template if:false={reorderPortalError}>
+                            <template if:true={hasFilteredReorderPortalData}>
+                                <div class="reorder-data-card">
+                                    <div class="reorder-table-heading">
+                                        <div>
+                                            <span class="table-eyebrow">REORDER ACTIVITY</span>
+                                            <h3>Frequently Ordered Products</h3>
+                                        </div>
+                                        <div class="live-indicator">
+                                            <span class="live-dot"></span>
+                                            Live Data
+                                        </div>
+                                    </div>
+
+                                    <div class="reorder-table-wrapper">
+                                        <table class="reorder-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Product</th>
+                                                    <th>Variant</th>
+                                                    <th>Outlet</th>
+                                                    <th class="center-column">Reorders</th>
+                                                    <th class="center-column">Quantity</th>
+                                                    <th>Last Reordered</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <template for:each={filteredReorderPortalData} for:item="row">
+                                                    <tr key={row.rowKey}>
+                                                        <td>
+                                                            <div class="product-cell">
+                                                                <div class="product-table-icon">
+                                                                    <lightning-icon
+                                                                        icon-name="standard:product"
+                                                                        size="x-small">
+                                                                    </lightning-icon>
+                                                                </div>
+                                                                <div>
+                                                                    <strong class="table-product-name">{row.productName}</strong>
+                                                                    <span class="table-secondary">Product</span>
+                                                                </div>
+                                                            </div>
+                                                        </td>
+                                                        <td>
+                                                            <div class="variant-cell">
+                                                                <span class="variant-name">{row.variantName}</span>
+                                                            </div>
+                                                        </td>
+                                                        <td>
+                                                            <span class="outlet-badge">
+                                                                <lightning-icon
+                                                                    icon-name="standard:location"
+                                                                    size="xx-small">
+                                                                </lightning-icon>
+                                                                {row.outletName}
+                                                            </span>
+                                                        </td>
+                                                        <td class="center-column">
+                                                            <span class="reorder-count-badge">{row.reorderCount}</span>
+                                                        </td>
+                                                        <td class="center-column">
+                                                            <strong class="quantity-value">{row.totalQuantity}</strong>
+                                                            <span class="quantity-label">units</span>
+                                                        </td>
+                                                        <td>
+                                                            <div class="last-reordered">
+                                                                <lightning-icon
+                                                                    icon-name="utility:event"
+                                                                    size="xx-small">
+                                                                </lightning-icon>
+                                                                <span>{row.lastReorderedDisplay}</span>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <template if:false={hasFilteredReorderPortalData}>
+                                <div class="reorder-empty-state">
+                                    <div class="empty-icon-circle">
+                                        <lightning-icon
+                                            icon-name="utility:search"
+                                            size="medium">
+                                        </lightning-icon>
+                                    </div>
+                                    <h3>No reorder records found</h3>
+                                    <p>Try changing your search or check whether reorder activity is available.</p>
+                                </div>
+                            </template>
+                        </template>
+                    </section>
+                </template>
+
+                <!-- COMING SOON FALLBACK -->
+                <template if:false={showProducts}>
+                    <template if:false={showInventory}>
+                        <template if:false={showRequests}>
+                            <template if:false={showInvoices}>
+                                <template if:false={showShipments}>
+                                    <template if:false={showPayments}>
+                                        <template if:false={showReorderPortalCatalog}>
+                                            <template if:false={showFabricCalculator}>
+                                                <div class="coming-soon">
+                                                    <div class="slds-m-bottom_medium">
+                                                        <lightning-button
+                                                            label="Back to Dashboard"
+                                                            icon-name="utility:back"
+                                                            onclick={handleBack}>
+                                                        </lightning-button>
+                                                    </div>
+                                                    <h2>{selectedTile}</h2>
+                                                    <p>This warehouse module is coming soon.</p>
+                                                </div>
+                                            </template>
+                                        </template>
+                                    </template>
+                                </template>
+                            </template>
+                        </template>
+                    </template>
+                </template>
+
+            </div>
+        </template>
+
+
+        <!-- =========================================================
+             ADD PRODUCT / VARIANT MODAL
+        ========================================================= -->
+        <template if:true={showProductModal}>
+            <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <lightning-button-icon
+                            icon-name="utility:close"
+                            alternative-text="Close"
+                            title="Close"
+                            class="slds-modal__close"
+                            onclick={handleCloseProductModal}>
+                        </lightning-button-icon>
+                        <h2 class="slds-text-heading_medium">Add Product / Variant</h2>
+                    </header>
+
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <lightning-radio-group
+                            name="productMode"
+                            label="What do you want to add?"
+                            options={productModeOptions}
+                            value={productModalMode}
+                            type="radio"
+                            onchange={handleProductModeChange}>
+                        </lightning-radio-group>
+
+                        <template if:true={isNewProductMode}>
+                            <div class="slds-m-top_medium">
+                                <h3 class="slds-text-heading_small">Product Information</h3>
+
+                                <lightning-input
+                                    class="slds-m-top_small"
+                                    label="Product Name"
+                                    value={newProductName}
+                                    onchange={handleNewProductNameChange}
+                                    placeholder="Example: Baggy Jeans"
+                                    required>
+                                </lightning-input>
+
+                                <lightning-input
+                                    class="slds-m-top_small"
+                                    type="number"
+                                    label="MRP"
+                                    value={newProductMRP}
+                                    onchange={handleNewProductMRPChange}
+                                    min="0.01"
+                                    step="0.01"
+                                    required>
+                                </lightning-input>
+
+                                <lightning-combobox
+                                    class="slds-m-top_small"
+                                    label="Catalog"
+                                    value={newProductCatalogId}
+                                    options={catalogOptions}
+                                    placeholder="Select Catalog"
+                                    onchange={handleNewProductCatalogChange}
+                                    required>
+                                </lightning-combobox>
+                            </div>
+                        </template>
+
+                        <template if:true={isExistingVariantMode}>
+                            <div class="slds-m-top_medium">
+                                <h3 class="slds-text-heading_small">Variant Information</h3>
+
+                                <lightning-combobox
+                                    class="slds-m-top_small"
+                                    label="Existing Product"
+                                    value={newVariantProductId}
+                                    options={productOptions}
+                                    placeholder="Select Product"
+                                    onchange={handleNewVariantProductChange}
+                                    required>
+                                </lightning-combobox>
+
+                                <div class="slds-grid slds-wrap slds-gutters slds-m-top_small">
+                                    <div class="slds-col slds-size_1-of-2">
+                                        <lightning-input label="Colour" value={newVariantColour} onchange={handleNewVariantColourChange} placeholder="Example: Black" required>
+                                        </lightning-input>
+                                    </div>
+
+                                    <div class="slds-col slds-size_1-of-2">
+                                        <lightning-combobox label="Size" value={newVariantSize} options={sizeOptions} placeholder="Select Size" onchange={handleNewVariantSizeChange} required>
+                                        </lightning-combobox>
+                                    </div>
+
+                                    <div class="slds-col slds-size_1-of-2 slds-m-top_small">
+                                        <lightning-input label="SKU" value={newVariantSKU} onchange={handleNewVariantSKUChange} placeholder="Example: SH-BLK-M" required>
+                                        </lightning-input>
+                                    </div>
+
+                                    <div class="slds-col slds-size_1-of-2 slds-m-top_small">
+                                        <lightning-input label="Barcode" value={newVariantBarcode} onchange={handleNewVariantBarcodeChange} placeholder="Enter Barcode">
+                                        </lightning-input>
+                                    </div>
+
+                                    <div class="slds-col slds-size_1-of-2 slds-m-top_small">
+                                        <lightning-input
+                                            type="number"
+                                            label="Available Quantity"
+                                            value={newVariantAvailableQuantity}
+                                            onchange={handleNewVariantAvailableQuantityChange}
+                                            min="0"
+                                            step="1"
+                                            placeholder="Enter available quantity"
+                                            required>
+                                        </lightning-input>
+                                    </div>
+
+                                    <template if:true={showVariantWarehouseSelector}>
+                                        <div class="slds-col slds-size_1-of-2 slds-m-top_small">
+                                            <lightning-combobox
+                                                label="Warehouse"
+                                                value={newVariantWarehouseId}
+                                                options={warehouseOptions}
+                                                placeholder="Select Warehouse"
+                                                onchange={handleNewVariantWarehouseChange}
+                                                required>
+                                            </lightning-combobox>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={handleCloseProductModal}></lightning-button>
+                        <lightning-button
+                            class="slds-m-left_small"
+                            label="Save"
+                            variant="brand"
+                            icon-name="utility:save"
+                            onclick={handleSaveProduct}
+                            disabled={isSavingProduct}>
+                        </lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+
+        <!-- =========================================================
+             CREATE PROFORMA INVOICE MODAL
+        ========================================================= -->
+        <template if:true={showProformaModal}>
+            <section
+                role="dialog"
+                tabindex="-1"
+                aria-modal="true"
+                aria-labelledby="proforma-modal-heading"
+                class="slds-modal slds-fade-in-open">
+
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <lightning-button-icon
+                            icon-name="utility:close"
+                            alternative-text="Close"
+                            title="Close"
+                            class="slds-modal__close"
+                            onclick={handleCloseProforma}>
+                        </lightning-button-icon>
+
+                        <h2 id="proforma-modal-heading" class="slds-text-heading_medium">
+                            Create Proforma Invoice
+                        </h2>
+                    </header>
+
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <div class="slds-section slds-is-open">
+                            <h3 class="slds-section__title">
+                                <span class="slds-truncate">Proforma Information</span>
+                            </h3>
+                        </div>
+
+                        <div class="slds-grid slds-wrap slds-gutters">
+                            <div class="slds-col slds-size_1-of-2 slds-p-bottom_small">
+                                <lightning-input
+                                    type="date"
+                                    label="Proforma Date"
+                                    value={proformaData.proformaDate}
+                                    onchange={handleProformaDateChange}>
+                                </lightning-input>
+                            </div>
+
+                            <div class="slds-col slds-size_1-of-2 slds-p-bottom_small">
+                                <lightning-input
+                                    type="date"
+                                    label="Due Date"
+                                    value={proformaData.dueDate}
+                                    onchange={handleDueDateChange}>
+                                </lightning-input>
+                            </div>
+
+                            <div class="slds-col slds-size_1-of-2 slds-p-bottom_small">
+                                <lightning-input
+                                    label="Outlet"
+                                    value={proformaData.outletName}
+                                    disabled>
+                                </lightning-input>
+                            </div>
+
+                            <div class="slds-col slds-size_1-of-2 slds-p-bottom_small">
+                                <lightning-input
+                                    label="Warehouse"
+                                    value={proformaData.warehouseName}
+                                    disabled>
+                                </lightning-input>
+                            </div>
+
+                            <div class="slds-col slds-size_1-of-1 slds-p-bottom_small">
+                                <lightning-input
+                                    label="Stock Request"
+                                    value={proformaData.stockRequestName}
+                                    disabled>
+                                </lightning-input>
+                            </div>
+                        </div>
+
+                        <div class="slds-section slds-is-open slds-m-top_medium">
+                            <h3 class="slds-section__title">
+                                <span class="slds-truncate">Product Details</span>
+                            </h3>
+                        </div>
+
+                        <template if:true={proformaLines.length}>
+                            <div class="slds-scrollable_x">
+                                <table class="slds-table slds-table_cell-buffer slds-table_bordered">
+                                    <thead>
+                                        <tr class="slds-line-height_reset">
+                                            <th scope="col">Product</th>
+                                            <th scope="col">Product Variant</th>
+                                            <th scope="col">Quantity</th>
+                                            <th scope="col">Tax</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template for:each={proformaLines} for:item="line">
+                                            <tr key={line.lineId}>
+                                                <td>{line.productName}</td>
+                                                <td>{line.productVariantName}</td>
+                                                <td>{line.quantity}</td>
+                                                <td>{line.tax}</td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+
+                        <template if:false={proformaLines.length}>
+                            <div class="slds-text-color_weak slds-p-around_medium">
+                                No product lines found.
+                            </div>
+                        </template>
+                    </div>
+
+                    <footer class="slds-modal__footer">
+                        <lightning-button
+                            label="Cancel"
+                            onclick={handleCloseProforma}>
+                        </lightning-button>
+
+                        <lightning-button
+                            class="slds-m-left_small"
+                            label="Send"
+                            variant="brand"
+                            onclick={handleSendProforma}
+                            disabled={isSavingProforma}>
+                        </lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+    </lightning-card>
+</template>

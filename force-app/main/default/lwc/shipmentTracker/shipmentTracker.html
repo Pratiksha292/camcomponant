@@ -1,0 +1,484 @@
+<template>
+
+    <div class="overlay">
+
+        <section class="tracker-modal">
+
+            <!-- ==================================================
+                 HEADER
+            ================================================== -->
+
+            <div class="tracker-header">
+
+                <div class="header-left">
+
+                    <div class="truck-icon">
+
+                        <lightning-icon
+                            icon-name="utility:truck"
+                            size="small">
+                        </lightning-icon>
+
+                    </div>
+
+                    <div>
+
+                        <span class="eyebrow">
+                            SHIPMENT TRACKING
+                        </span>
+
+                        <template if:true={shipment}>
+
+                            <h2>
+                                {shipment.stockRequestNumber}
+                            </h2>
+
+                        </template>
+
+                        <template if:false={shipment}>
+
+                            <h2>
+                                Shipment
+                            </h2>
+
+                        </template>
+
+                    </div>
+
+                </div>
+
+
+                <lightning-button-icon
+                    icon-name="utility:close"
+                    alternative-text="Close"
+                    title="Close"
+                    variant="bare"
+                    onclick={handleClose}>
+                </lightning-button-icon>
+
+            </div>
+
+
+            <!-- ==================================================
+                 LOADING
+            ================================================== -->
+
+            <template if:true={isLoading}>
+
+                <div class="loading">
+
+                    <lightning-spinner
+                        alternative-text="Loading shipment"
+                        size="medium">
+                    </lightning-spinner>
+
+                </div>
+
+            </template>
+
+
+            <!-- ==================================================
+                 MAIN CONTENT
+            ================================================== -->
+
+            <template if:false={isLoading}>
+
+                <!-- ERROR -->
+
+                <template if:true={errorMessage}>
+
+                    <div class="error-state">
+
+                        <lightning-icon
+                            icon-name="utility:error"
+                            size="medium">
+                        </lightning-icon>
+
+                        <h3>
+                            Unable to Load Shipment
+                        </h3>
+
+                        <p>
+                            {errorMessage}
+                        </p>
+
+                        <lightning-button
+                            label="Try Again"
+                            variant="brand"
+                            onclick={refresh}>
+                        </lightning-button>
+
+                    </div>
+
+                </template>
+
+
+                <!-- SHIPMENT DATA -->
+
+                <template if:false={errorMessage}>
+
+                    <template if:true={shipment}>
+
+
+                        <!-- ==================================================
+                             CURRENT STATUS
+                        ================================================== -->
+
+                        <div class="status-card">
+
+                            <div class="status-left">
+
+                                <div class="status-icon">
+
+                                    <lightning-icon
+                                        icon-name="utility:truck"
+                                        size="small">
+                                    </lightning-icon>
+
+                                </div>
+
+
+                                <div>
+
+                                    <span>
+                                        CURRENT STATUS
+                                    </span>
+
+                                    <strong>
+                                        {shipment.status}
+                                    </strong>
+
+                                </div>
+
+                            </div>
+
+
+                            <div class="status-badge">
+
+                                {shipment.status}
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- ==================================================
+                             SHIPMENT JOURNEY
+                        ================================================== -->
+
+                        <div class="progress-section">
+
+
+                            <div class="progress-heading">
+
+                                <div>
+
+                                    <span>
+                                        DELIVERY PROGRESS
+                                    </span>
+
+                                    <h3>
+                                        Shipment Journey
+                                    </h3>
+
+                                </div>
+
+                            </div>
+
+
+                            <!-- ==================================================
+                                 CUSTOM TIMELINE
+                            ================================================== -->
+
+                            <div class="shipment-timeline">
+
+                                <template
+                                    for:each={stageData}
+                                    for:item="stage">
+
+                                    <div
+                                        key={stage.label}
+                                        class={stage.containerClass}>
+
+
+                                        <!-- CONNECTING LINE -->
+
+                                        <template if:true={stage.hasLine}>
+
+                                            <div class={stage.lineClass}>
+                                            </div>
+
+                                        </template>
+
+
+                                        <!-- STAGE CIRCLE -->
+
+                                        <div class="stage-circle">
+
+
+                                            <!-- COMPLETED -->
+
+                                            <template
+                                                if:true={stage.isCompleted}>
+
+                                                <lightning-icon
+                                                    icon-name="utility:check"
+                                                    size="xx-small">
+                                                </lightning-icon>
+
+                                            </template>
+
+
+                                            <!-- ACTIVE -->
+
+                                            <template
+                                                if:true={stage.isActive}>
+
+                                                <span class="active-dot">
+                                                </span>
+
+                                            </template>
+
+
+                                            <!-- UPCOMING -->
+
+                                            <template
+                                                if:true={stage.isUpcoming}>
+
+                                                <span class="upcoming-dot">
+                                                </span>
+
+                                            </template>
+
+                                        </div>
+
+
+                                        <!-- STAGE CONTENT -->
+
+                                        <div class="stage-content">
+
+                                            <span class="stage-label">
+                                                {stage.label}
+                                            </span>
+
+
+                                            <!-- COMPLETED -->
+
+                                            <template
+                                                if:true={stage.isCompleted}>
+
+                                                <span
+                                                    class="stage-state completed-text">
+
+                                                    Completed
+
+                                                </span>
+
+                                            </template>
+
+
+                                            <!-- ACTIVE -->
+
+                                            <template
+                                                if:true={stage.isActive}>
+
+                                                <span
+                                                    class="stage-state active-text">
+
+                                                    Current Stage
+
+                                                </span>
+
+                                            </template>
+
+
+                                            <!-- UPCOMING -->
+
+                                            <template
+                                                if:true={stage.isUpcoming}>
+
+                                                <span
+                                                    class="stage-state upcoming-text">
+
+                                                    Upcoming
+
+                                                </span>
+
+                                            </template>
+
+                                        </div>
+
+                                    </div>
+
+                                </template>
+
+                            </div>
+
+
+                            <!-- ==================================================
+                                 PROGRESS MESSAGE
+                            ================================================== -->
+
+                            <div class="progress-message">
+
+                                <lightning-icon
+                                    icon-name="utility:info"
+                                    size="xx-small">
+                                </lightning-icon>
+
+                                <span>
+                                    {progressMessage}
+                                </span>
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- ==================================================
+                             CANCELLED
+                        ================================================== -->
+
+                        <template if:true={isCancelled}>
+
+                            <div class="cancelled-banner">
+
+                                <lightning-icon
+                                    icon-name="utility:error"
+                                    size="small">
+                                </lightning-icon>
+
+                                <div>
+
+                                    <strong>
+                                        Shipment Cancelled
+                                    </strong>
+
+                                    <span>
+                                        This shipment is no longer in transit.
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+                        </template>
+
+
+                        <!-- ==================================================
+                             SHIPMENT DETAILS
+                        ================================================== -->
+
+                        <div class="shipment-details">
+
+
+                            <!-- DISPATCH DATE -->
+
+                            <div class="detail-card">
+
+                                <div class="detail-icon dispatch">
+
+                                    <lightning-icon
+                                        icon-name="utility:send"
+                                        size="small">
+                                    </lightning-icon>
+
+                                </div>
+
+
+                                <div>
+
+                                    <span>
+                                        DISPATCH DATE
+                                    </span>
+
+                                    <strong>
+
+                                        <template
+                                            if:true={shipment.dispatchDate}>
+
+                                            <lightning-formatted-date-time
+                                                value={shipment.dispatchDate}
+                                                year="numeric"
+                                                month="short"
+                                                day="2-digit">
+                                            </lightning-formatted-date-time>
+
+                                        </template>
+
+
+                                        <template
+                                            if:false={shipment.dispatchDate}>
+
+                                            —
+
+                                        </template>
+
+                                    </strong>
+
+                                </div>
+
+                            </div>
+
+
+                            <!-- DELIVERY DATE -->
+
+                            <div class="detail-card">
+
+                                <div class="detail-icon delivery">
+
+                                    <lightning-icon
+                                        icon-name="utility:success"
+                                        size="small">
+                                    </lightning-icon>
+
+                                </div>
+
+
+                                <div>
+
+                                    <span>
+                                        EXPECTED DELIVERY
+                                    </span>
+
+                                    <strong>
+
+                                        <template
+                                            if:true={shipment.deliveryDate}>
+
+                                            <lightning-formatted-date-time
+                                                value={shipment.deliveryDate}
+                                                year="numeric"
+                                                month="short"
+                                                day="2-digit">
+                                            </lightning-formatted-date-time>
+
+                                        </template>
+
+
+                                        <template
+                                            if:false={shipment.deliveryDate}>
+
+                                            —
+
+                                        </template>
+
+                                    </strong>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </template>
+
+                </template>
+
+            </template>
+
+        </section>
+
+    </div>
+
+</template>

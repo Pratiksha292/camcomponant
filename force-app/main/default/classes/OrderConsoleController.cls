@@ -190,7 +190,6 @@ public with sharing class OrderConsoleController {
             }
         }
 
-        // Fetch public ContentDistribution image URLs
         Map<Id, String> imageUrlByVariantId = getPublicImageUrlsByRecordId(variantIds);
 
         for (Outlet_Inventory_Line_Item__c inv : inventoryList) {
@@ -210,17 +209,12 @@ public with sharing class OrderConsoleController {
         return products;
     }
 
-    /*
-    * Retrieves public ContentDownloadUrl from ContentDistribution
-    * to ensure images load seamlessly in Experience Cloud
-    */
     private static Map<Id, String> getPublicImageUrlsByRecordId(Set<Id> recordIds) {
         Map<Id, String> result = new Map<Id, String>();
         if (recordIds.isEmpty()) {
             return result;
         }
 
-        // Map ContentDocumentId to LinkedEntityId
         Map<Id, Id> entityByDocId = new Map<Id, Id>();
         for (ContentDocumentLink link : [
             SELECT ContentDocumentId, LinkedEntityId
@@ -234,7 +228,6 @@ public with sharing class OrderConsoleController {
             return result;
         }
 
-        // Fetch ContentDistribution public download URLs
         for (ContentDistribution dist : [
             SELECT ContentDocumentId, ContentDownloadUrl
             FROM ContentDistribution
@@ -248,6 +241,115 @@ public with sharing class OrderConsoleController {
         }
 
         return result;
+    }
+
+    // ============================================================
+    // ORDER DETAIL WRAPPERS & APEX METHOD
+    // ============================================================
+    public class OrderDetailWrapper {
+        @AuraEnabled public Id orderId;
+        @AuraEnabled public String orderName;
+        @AuraEnabled public String orderDate;
+        @AuraEnabled public String status;
+        @AuraEnabled public String paymentStatus;
+        @AuraEnabled public String customerName;
+        @AuraEnabled public String customerPhone;
+        @AuraEnabled public String customerEmail;
+        @AuraEnabled public String customerAddress;
+        @AuraEnabled public String outletName;
+        @AuraEnabled public Decimal totalQuantity;
+        @AuraEnabled public Decimal totalMRP;
+        @AuraEnabled public Decimal totalDiscount;
+        @AuraEnabled public Decimal taxableAmount;
+        @AuraEnabled public Decimal gstAmount;
+        @AuraEnabled public Decimal netAmount;
+        @AuraEnabled public List<OrderLineDetailWrapper> lines;
+    }
+
+    public class OrderLineDetailWrapper {
+        @AuraEnabled public Id id;
+        @AuraEnabled public String productName;
+        @AuraEnabled public String variantName;
+        @AuraEnabled public Decimal quantity;
+        @AuraEnabled public Decimal unitPrice;
+        @AuraEnabled public Decimal amount;
+    }
+
+    @AuraEnabled(cacheable=true)
+    public static OrderDetailWrapper getOrderDetail(Id orderId) {
+        if (orderId == null) {
+            return null;
+        }
+
+        List<Order_POC__c> orders = [
+            SELECT Id, Name, Order_Date__c, Status__c, PaymentStatus__c,
+                   TotalQuantity__c, TotalMRP__c, TotalDiscount__c, TaxableAmount__c,
+                   GSTAmount__c, NetAmount__c, Outlet__r.Name,
+                   Customers__r.Name, Customers__r.Phone, Customers__r.Email,
+                   Customers__r.MailingStreet, Customers__r.MailingCity,
+                   (
+                       SELECT Id, Product__r.Name, Product_Varient__r.Name,
+                              Product_Varient__r.Size__c, Product_Varient__r.Colour__c,
+                              Quantity__c, Unit_Price__c, MRP__c
+                       FROM Order_Line_Items__r
+                   )
+            FROM Order_POC__c
+            WHERE Id = :orderId
+            LIMIT 1
+        ];
+
+        if (orders.isEmpty()) {
+            return null;
+        }
+
+        Order_POC__c ord = orders[0];
+        OrderDetailWrapper detail = new OrderDetailWrapper();
+        detail.orderId = ord.Id;
+        detail.orderName = ord.Name;
+        detail.orderDate = ord.Order_Date__c != null ? String.valueOf(ord.Order_Date__c) : '';
+        detail.status = ord.Status__c;
+        detail.paymentStatus = ord.PaymentStatus__c;
+        detail.customerName = ord.Customers__r != null ? ord.Customers__r.Name : 'N/A';
+        detail.customerPhone = ord.Customers__r != null && ord.Customers__r.Phone != null ? ord.Customers__r.Phone : '';
+        detail.customerEmail = ord.Customers__r != null && ord.Customers__r.Email != null ? ord.Customers__r.Email : '';
+        
+        String address = '';
+        if (ord.Customers__r != null) {
+            if (String.isNotBlank(ord.Customers__r.MailingStreet)) address += ord.Customers__r.MailingStreet;
+            if (String.isNotBlank(ord.Customers__r.MailingCity)) address += (String.isNotBlank(address) ? ', ' : '') + ord.Customers__r.MailingCity;
+        }
+        detail.customerAddress = address;
+
+        detail.outletName = ord.Outlet__r != null ? ord.Outlet__r.Name : '';
+        detail.totalQuantity = ord.TotalQuantity__c != null ? ord.TotalQuantity__c : 0;
+        detail.totalMRP = ord.TotalMRP__c != null ? ord.TotalMRP__c : 0;
+        detail.totalDiscount = ord.TotalDiscount__c != null ? ord.TotalDiscount__c : 0;
+        detail.taxableAmount = ord.TaxableAmount__c != null ? ord.TaxableAmount__c : 0;
+        detail.gstAmount = ord.GSTAmount__c != null ? ord.GSTAmount__c : 0;
+        detail.netAmount = ord.NetAmount__c != null ? ord.NetAmount__c : 0;
+
+        detail.lines = new List<OrderLineDetailWrapper>();
+        if (ord.Order_Line_Items__r != null) {
+            for (Order_Line_Item__c line : ord.Order_Line_Items__r) {
+                OrderLineDetailWrapper lineWrap = new OrderLineDetailWrapper();
+                lineWrap.id = line.Id;
+                lineWrap.productName = line.Product__r != null ? line.Product__r.Name : '';
+                
+                String vName = '';
+                if (line.Product_Varient__r != null) {
+                    if (String.isNotBlank(line.Product_Varient__r.Size__c)) vName += line.Product_Varient__r.Size__c;
+                    if (String.isNotBlank(line.Product_Varient__r.Colour__c)) vName += ' ' + line.Product_Varient__r.Colour__c;
+                    if (String.isBlank(vName)) vName = line.Product_Varient__r.Name;
+                }
+                lineWrap.variantName = vName;
+                lineWrap.quantity = line.Quantity__c != null ? line.Quantity__c : 0;
+                lineWrap.unitPrice = line.Unit_Price__c != null ? line.Unit_Price__c : (line.MRP__c != null ? line.MRP__c : 0);
+                lineWrap.amount = lineWrap.quantity * lineWrap.unitPrice;
+                detail.lines.add(lineWrap);
+            }
+        }
+
+        return detail;
     }
 
     @AuraEnabled(cacheable=true)

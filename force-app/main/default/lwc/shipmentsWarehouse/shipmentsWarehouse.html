@@ -1,0 +1,661 @@
+<template>
+
+    <!-- =========================================================
+         SHIPMENT LIST
+    ========================================================== -->
+
+    <template if:false={showShipmentDetails}>
+
+        <div class="slds-card">
+
+            <!-- HEADER -->
+
+            <div class="slds-card__header slds-grid">
+
+                <div class="slds-media slds-media_center slds-has-flexi-truncate">
+
+                    <div class="slds-media__figure">
+
+                        <lightning-icon
+                            icon-name="standard:shipment"
+                            size="medium">
+                        </lightning-icon>
+
+                    </div>
+
+                    <div class="slds-media__body">
+
+                        <h2 class="slds-card__header-title">
+
+                            <span class="slds-text-heading_medium">
+                                Shipments
+                            </span>
+
+                        </h2>
+
+                        <p class="slds-text-body_small slds-text-color_weak">
+                            Warehouse outgoing shipments
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- BODY -->
+
+            <div class="slds-card__body slds-card__body_inner">
+
+                <!-- LOADING -->
+
+                <template if:true={isLoading}>
+
+                    <lightning-spinner
+                        alternative-text="Loading shipments..."
+                        size="medium">
+                    </lightning-spinner>
+
+                </template>
+
+
+                <!-- NO SHIPMENTS -->
+
+                <template if:false={shipments.length}>
+
+                    <div class="slds-align_absolute-center slds-p-around_large">
+
+                        <p class="slds-text-color_weak">
+                            No shipments found.
+                        </p>
+
+                    </div>
+
+                </template>
+
+
+                <!-- SHIPMENT TABLE -->
+
+                <template if:true={shipments.length}>
+
+                    <div class="slds-scrollable_x">
+
+                        <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
+
+                            <thead>
+
+                                <tr class="slds-line-height_reset">
+
+                                    <th scope="col">
+                                        Shipment
+                                    </th>
+
+                                    <th scope="col">
+                                        Created Date
+                                    </th>
+
+                                    <th scope="col">
+                                        Outlet
+                                    </th>
+
+                                    <th scope="col">
+                                        Warehouse
+                                    </th>
+
+                                    <th scope="col">
+                                        Stock Request
+                                    </th>
+
+                                    <th scope="col">
+                                        Quantity
+                                    </th>   
+
+                                    <th scope="col">
+                                        Dispatch Date
+                                    </th>
+
+                                    <th scope="col">
+                                        Delivery Date
+                                    </th>
+
+                                    <th scope="col">
+                                        Status
+                                    </th>
+
+                                    <th scope="col">
+                                        Payment Status
+                                    </th>
+
+                                    <th scope="col">
+                                        Total Amount
+                                    </th>
+
+                                   
+                                    <th scope="col">
+                                        Action
+                                    </th>
+
+                                </tr>
+
+                            </thead>
+
+
+                            <tbody>
+
+                                <template
+                                    for:each={shipments}
+                                    for:item="shipment">
+
+                                    <tr key={shipment.Id}>
+
+                                        <!-- SHIPMENT -->
+
+                                        <td>
+
+                                            <strong>
+                                                {shipment.shipmentNumber}
+                                            </strong>
+
+                                        </td>
+
+
+                                        <!-- CREATED DATE -->
+
+                                        <td>
+
+                                            <lightning-formatted-date-time
+                                                value={shipment.createdDate}
+                                                year="numeric"
+                                                month="short"
+                                                day="2-digit">
+                                            </lightning-formatted-date-time>
+
+                                        </td>
+
+
+                                        <!-- OUTLET -->
+
+                                        <td>
+                                            {shipment.outletName}
+                                        </td>
+
+
+                                        <!-- WAREHOUSE -->
+
+                                        <td>
+                                            {shipment.warehouseName}
+                                        </td>
+
+
+                                        <!-- STOCK REQUEST -->
+
+                                        <td>
+                                            {shipment.stockRequestName}
+                                        </td>
+
+                                        <td>
+                                                {shipment.totalQuantity}
+                                            </td>
+
+
+                                        <!-- DISPATCH DATE -->
+
+                                        <td>
+
+                                            <template if:true={shipment.dispatchDate}>
+
+                                                <lightning-formatted-date-time
+                                                    value={shipment.dispatchDate}
+                                                    year="numeric"
+                                                    month="short"
+                                                    day="2-digit">
+                                                </lightning-formatted-date-time>
+
+                                            </template>
+
+                                            <template if:false={shipment.dispatchDate}>
+                                                N/A
+                                            </template>
+
+                                        </td>
+
+
+                                        <!-- DELIVERY DATE -->
+
+                                        <td>
+
+                                            <template if:true={shipment.deliveryDate}>
+
+                                                <lightning-formatted-date-time
+                                                    value={shipment.deliveryDate}
+                                                    year="numeric"
+                                                    month="short"
+                                                    day="2-digit">
+                                                </lightning-formatted-date-time>
+
+                                            </template>
+
+                                            <template if:false={shipment.deliveryDate}>
+                                                N/A
+                                            </template>
+
+                                        </td>
+
+
+                                        <!-- STATUS -->
+
+                                        <td>
+
+                                            <span class="slds-badge">
+                                                {shipment.status}
+                                            </span>
+
+                                        </td>
+
+
+                                        <!-- PAYMENT STATUS -->
+
+                                        <td>
+                                            {shipment.paymentStatus}
+                                        </td>
+
+
+                                        <!-- TOTAL -->
+
+                                        <td>
+
+                                            <lightning-formatted-number
+                                                value={shipment.totalAmount}
+                                                minimum-fraction-digits="2">
+                                            </lightning-formatted-number>
+
+                                        </td>
+
+
+                                        <!-- ACTION -->
+
+                                        <td>
+
+                                            <lightning-button
+                                                label="View"
+                                                variant="brand-outline"
+                                                data-id={shipment.Id}
+                                                onclick={handleViewShipment}>
+                                            </lightning-button>
+
+                                        </td>
+
+                                    </tr>
+
+                                </template>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </template>
+
+            </div>
+
+        </div>
+
+    </template>
+
+
+
+    <!-- =========================================================
+         SHIPMENT DETAILS
+    ========================================================== -->
+
+    <template if:true={showShipmentDetails}>
+
+        <div class="slds-card">
+
+            <!-- =================================================
+                 HEADER
+            ================================================== -->
+
+            <div class="slds-card__header slds-grid">
+
+                <div class="slds-media slds-media_center">
+
+                    <div class="slds-media__figure">
+
+                        <lightning-icon
+                            icon-name="standard:shipment"
+                            size="medium">
+                        </lightning-icon>
+
+                    </div>
+
+                    <div class="slds-media__body">
+
+                        <h2 class="slds-text-heading_medium">
+                            Shipment Details
+                        </h2>
+
+                        <p class="slds-text-body_small slds-text-color_weak">
+                            Complete shipment information
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- =================================================
+                 SHIPMENT INFORMATION
+            ================================================== -->
+
+            <div class="slds-card__body slds-card__body_inner">
+
+                <template if:true={selectedShipment}>
+
+                    <div class="slds-grid slds-wrap slds-gutters">
+
+
+                        <!-- SHIPMENT NUMBER -->
+
+                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-large-size_1-of-4 slds-p-around_small">
+
+                            <div class="slds-text-title">
+                                Shipment
+                            </div>
+
+                            <div class="slds-text-heading_small">
+                                {selectedShipment.shipmentNumber}
+                            </div>
+
+                        </div>
+
+
+                        <!-- CREATED DATE -->
+
+                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-large-size_1-of-4 slds-p-around_small">
+
+                            <div class="slds-text-title">
+                                Created Date
+                            </div>
+
+                            <div>
+
+                                <lightning-formatted-date-time
+                                    value={selectedShipment.createdDate}
+                                    year="numeric"
+                                    month="short"
+                                    day="2-digit">
+                                </lightning-formatted-date-time>
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- OUTLET -->
+
+                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-large-size_1-of-4 slds-p-around_small">
+
+                            <div class="slds-text-title">
+                                Outlet
+                            </div>
+
+                            <div class="slds-text-heading_small">
+                                {selectedShipment.outletName}
+                            </div>
+
+                        </div>
+
+
+                        <!-- WAREHOUSE -->
+
+                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-large-size_1-of-4 slds-p-around_small">
+
+                            <div class="slds-text-title">
+                                Warehouse
+                            </div>
+
+                            <div class="slds-text-heading_small">
+                                {selectedShipment.warehouseName}
+                            </div>
+
+                        </div>
+
+
+                        <!-- STOCK REQUEST -->
+
+                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-large-size_1-of-4 slds-p-around_small">
+
+                            <div class="slds-text-title">
+                                Stock Request
+                            </div>
+
+                            <div class="slds-text-heading_small">
+                                {selectedShipment.stockRequestName}
+                            </div>
+
+                        </div>
+
+
+                        <!-- DISPATCH DATE -->
+
+                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-large-size_1-of-4 slds-p-around_small">
+
+                            <div class="slds-text-title">
+                                Dispatch Date
+                            </div>
+
+                            <div>
+
+                                <template if:true={selectedShipment.dispatchDate}>
+
+                                    <lightning-formatted-date-time
+                                        value={selectedShipment.dispatchDate}
+                                        year="numeric"
+                                        month="short"
+                                        day="2-digit">
+                                    </lightning-formatted-date-time>
+
+                                </template>
+
+                                <template if:false={selectedShipment.dispatchDate}>
+                                    N/A
+                                </template>
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- DELIVERY DATE -->
+
+                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-large-size_1-of-4 slds-p-around_small">
+
+                            <div class="slds-text-title">
+                                Delivery Date
+                            </div>
+
+                            <div>
+
+                                <template if:true={selectedShipment.deliveryDate}>
+
+                                    <lightning-formatted-date-time
+                                        value={selectedShipment.deliveryDate}
+                                        year="numeric"
+                                        month="short"
+                                        day="2-digit">
+                                    </lightning-formatted-date-time>
+
+                                </template>
+
+                                <template if:false={selectedShipment.deliveryDate}>
+                                    N/A
+                                </template>
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- STATUS -->
+
+                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-large-size_1-of-4 slds-p-around_small">
+
+                            <div class="slds-text-title">
+                                Status
+                            </div>
+
+                            <div class="slds-text-heading_small">
+                                {selectedShipment.status}
+                            </div>
+
+                        </div>
+
+
+                        <!-- PAYMENT STATUS -->
+
+                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-large-size_1-of-4 slds-p-around_small">
+
+                            <div class="slds-text-title">
+                                Payment Status
+                            </div>
+
+                            <div class="slds-text-heading_small">
+                                {selectedShipment.paymentStatus}
+                            </div>
+
+                        </div>
+
+
+                        <!-- TOTAL AMOUNT -->
+
+                        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3 slds-large-size_1-of-4 slds-p-around_small">
+
+                            <div class="slds-text-title">
+                                Total Amount
+                            </div>
+
+                            <div class="slds-text-heading_small">
+
+                                <lightning-formatted-number
+                                    value={selectedShipment.totalAmount}
+                                    minimum-fraction-digits="2">
+                                </lightning-formatted-number>
+
+                            </div>
+
+                        </div>
+
+
+                                          </div>
+
+
+                    <!-- =================================================
+                         LINE ITEMS
+                    ================================================== -->
+
+                    <div class="slds-m-top_large">
+
+                        <h3 class="slds-text-heading_medium slds-m-bottom_small">
+
+                            Shipment Line Items
+
+                        </h3>
+
+
+                        <template if:true={shipmentLineItems.length}>
+
+                            <div class="slds-scrollable_x">
+
+                                <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
+
+                                    <thead>
+
+                                        <tr>
+
+                                            <th scope="col">
+                                                Product Variant
+                                            </th>
+
+                                            <th scope="col">
+                                                Quantity
+                                            </th>
+
+
+                                        </tr>
+
+                                    </thead>
+
+
+                                    <tbody>
+
+                                        <template
+                                            for:each={shipmentLineItems}
+                                            for:item="line">
+
+                                            <tr key={line.Id}>
+
+                                                <td>
+                                                    {line.productVariantName}
+                                                </td>
+
+                                                <td>
+                                                    {line.quantity}
+                                                </td>
+
+                                               
+                                            </tr>
+
+                                        </template>
+
+                                    </tbody>
+
+                                </table>
+
+                            </div>
+
+                        </template>
+
+
+                        <template if:false={shipmentLineItems.length}>
+
+                            <div class="slds-align_absolute-center slds-p-around_large">
+
+                                <p class="slds-text-color_weak">
+                                    No shipment line items found.
+                                </p>
+
+                            </div>
+
+                        </template>
+
+                    </div>
+
+                </template>
+
+            </div>
+
+
+            <!-- =================================================
+                 FOOTER
+            ================================================== -->
+
+            <div class="slds-card__footer">
+
+                <lightning-button
+                    label="Back to Shipments"
+                    icon-name="utility:back"
+                    onclick={handleBackToShipments}>
+                </lightning-button>
+
+            </div>
+
+        </div>
+
+    </template>
+
+</template>
