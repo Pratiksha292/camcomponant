@@ -35,6 +35,7 @@ public without sharing class OrderCreationController {
             orderRecord.put('TaxableAmount__c', request.taxableAmount);
             orderRecord.put('TotalDiscount__c', request.totalDiscount);
             orderRecord.put('NetAmount__c', request.netAmount);
+            orderRecord.put('Manual_Discunt__c', request.manualDiscount != null ? String.valueOf(request.manualDiscount) : '0');
 
             Decimal totalQty = 0;
             for (OrderLineRequest item : request.products) {
@@ -134,6 +135,7 @@ public without sharing class OrderCreationController {
         @AuraEnabled public Decimal subTotal { get; set; }
         @AuraEnabled public Decimal gst { get; set; }
         @AuraEnabled public Decimal taxableAmount { get; set; }
+        
         @AuraEnabled public Decimal offerDiscount { get; set; }
         @AuraEnabled public Decimal manualDiscount { get; set; }
         @AuraEnabled public Decimal totalDiscount { get; set; }
@@ -169,7 +171,7 @@ public without sharing class OrderCreationController {
             SELECT Id, Name, Phone, Email, MailingStreet, MailingCity, Outlet__c, RecordTypeId
             FROM Contact
             WHERE RecordType.DeveloperName = 'Customer'
-            AND Name LIKE :searchPattern
+            AND Phone LIKE :searchPattern
             ORDER BY Name
             LIMIT 10
         ];

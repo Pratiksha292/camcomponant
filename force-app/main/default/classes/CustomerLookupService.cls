@@ -1,13 +1,6 @@
 /**
- * Runs the Customer (Contact) search used by the Billing Center customer
- * lookup field without sharing enforcement, so every logged-in user sees
- * every Customer contact in the org — not just the ones their own sharing
- * rules/OWD would otherwise expose.
- *
- * Deliberately scoped to only this one lookup: OrderConsoleController and
- * every other query there stays "with sharing" as before. Do not add
- * unrelated methods to this class — anything placed here runs without
- * sharing for every caller.
+ * Runs customer search across all outlets/users without sharing restrictions.
+ * Supports formatted and unformatted phone numbers (e.g., 9307888726, (930) 788-8726).
  */
 public without sharing class CustomerLookupService {
 
@@ -16,15 +9,37 @@ public without sharing class CustomerLookupService {
             return new List<Contact>();
         }
 
-        String likeText = '%' + searchText + '%';
+        String rawDigits = searchText.replaceAll('[^0-9]', '');
+        String searchKey = String.isNotBlank(rawDigits) ? rawDigits : searchText.trim();
 
-        return [
-            SELECT Id, Name, Phone, Email, MailingStreet, MailingCity, Outlet__c, RecordTypeId
+        Set<Id> contactIds = new Set<Id>();
+        List<Contact> results = new List<Contact>();
+
+        // 1. SOSL Search (matches any phone format: (XXX) XXX-XXXX, XXX-XXX-XXXX, +91...)
+        if (searchKey.length() >= 2) {
+            String soslQuery = 'FIND \'' + String.escapeSingleQuotes(searchKey) + '*\' IN PHONE FIELDS RETURNING Contact(Id, Name, Phone, Email, MailingStreet, MailingCity, Outlet__c, Outlet__r.Name LIMIT 10)';
+            List<List<SObject>> searchResults = Search.query(soslQuery);
+
+            if (!searchResults.isEmpty()) {
+                for (Contact c : (List<Contact>) searchResults[0]) {
+                    contactIds.add(c.Id);
+                    results.add(c);
+                }
+            }
+        }
+
+        // 2. SOQL Fallback (partial string matching across phone and name)
+        String likePattern = '%' + String.escapeSingleQuotes(searchText.trim()) + '%';
+        List<Contact> soqlContacts = [
+            SELECT Id, Name, Phone, Email, MailingStreet, MailingCity, Outlet__c, Outlet__r.Name
             FROM Contact
-            WHERE RecordType.DeveloperName = 'Customer'
-            AND Name LIKE :likeText
+            WHERE (Phone LIKE :likePattern OR Name LIKE :likePattern)
+            AND Id NOT IN :contactIds
             ORDER BY Name
             LIMIT 10
         ];
+
+        results.addAll(soqlContacts);
+        return results;
     }
 }

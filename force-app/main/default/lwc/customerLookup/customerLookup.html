@@ -1,9 +1,10 @@
 <template>
 
-    <!-- Customer Search -->
+    <!-- Customer Search by Phone -->
     <lightning-input
         type="search"
-        label="Customer"
+        label="Customer Phone"
+        placeholder="Search by Phone Number..."
         value={searchKey}
         onchange={handleSearch}>
     </lightning-input>
@@ -25,6 +26,15 @@
                 </div>
 
             </template>
+        </div>
+    </template>
+
+    <!-- Selected Customer Indicator -->
+    <template if:true={selectedCustomer}>
+        <div class="slds-m-top_xx-small">
+            <span class="slds-badge slds-theme_success">
+                Customer: <strong>&nbsp;{selectedCustomer.Name}</strong> ({selectedCustomer.Phone})
+            </span>
         </div>
     </template>
 
@@ -70,12 +80,13 @@
                         required>
                     </lightning-input>
 
-                    <!-- Phone -->
+                    <!-- Phone (Mandatory) -->
                     <lightning-input
                         label="Phone"
                         name="phone"
                         value={newCustomer.phone}
-                        onchange={handleInput}>
+                        onchange={handleInput}
+                        required>
                     </lightning-input>
 
                     <!-- Email -->

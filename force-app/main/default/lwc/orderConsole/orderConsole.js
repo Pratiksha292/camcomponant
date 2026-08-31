@@ -897,8 +897,8 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
     }
 
 
-    // =====================================================
-    // FETCH RECENT ORDERS
+   // =====================================================
+    // FETCH RECENT ORDERS (ALL OUTLETS)
     // =====================================================
 
     async fetchRecentOrders() {
@@ -939,6 +939,7 @@ export default class OrderConsole extends NavigationMixin(LightningElement) {
                         Name: order.Name,
                         CustomerId: customerId,
                         CustomerName: name,
+                        OutletName: order.Outlet__r ? order.Outlet__r.Name : 'N/A',
                         TotalAmount: amount,
                         CreatedDate: order.CreatedDate
                             ? new Date(order.CreatedDate).toLocaleDateString()

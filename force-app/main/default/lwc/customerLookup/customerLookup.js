@@ -8,8 +8,26 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
 export default class CustomerLookup extends LightningElement {
 
-    @api outletId;
-    @api outletName;
+    _outletId = '';
+    _outletName = '';
+
+    @api 
+    get outletId() {
+        return this._outletId;
+    }
+    set outletId(value) {
+        this._outletId = value;
+        this.selectedOutletId = value;
+    }
+
+    @api 
+    get outletName() {
+        return this._outletName;
+    }
+    set outletName(value) {
+        this._outletName = value;
+        this.selectedOutletName = value;
+    }
 
     @track searchKey = '';
     @track customers = [];
@@ -17,7 +35,6 @@ export default class CustomerLookup extends LightningElement {
     @track showModal = false;
     @track selectedCustomer;
 
-    // Outlet Lookup (used only when no outlet was passed from the parent)
     @track outletSearchKey = '';
     @track outlets = [];
     @track selectedOutletId = '';
@@ -30,20 +47,9 @@ export default class CustomerLookup extends LightningElement {
         address: ''
     };
 
-    // ===========================
-    // Whether the parent already gave us an outlet
-    // ===========================
-
     get hasParentOutlet() {
-        return !!this.outletId;
+        return !!(this._outletId || this.selectedOutletId);
     }
-
-    // ===========================
-    // Clear (called by the parent after Generate Invoice) — searchKey and
-    // selectedCustomer live only inside this component, so the parent
-    // resetting its own selectedCustomerName does not clear this box on
-    // its own; the parent must call this explicitly.
-    // ===========================
 
     @api
     clearCustomer() {
@@ -53,45 +59,39 @@ export default class CustomerLookup extends LightningElement {
         this.showCreateButton = false;
     }
 
-    // ===========================
-    // Customer Search
-    // ===========================
-
     handleSearch(event) {
-
         this.searchKey = event.target.value;
 
-        if (!this.searchKey) {
+        if (!this.searchKey || !this.searchKey.trim()) {
             this.customers = [];
             this.showCreateButton = false;
+            this.selectedCustomer = null;
+            this.dispatchEvent(new CustomEvent('customerselected', { detail: null }));
             return;
         }
 
         searchCustomer({
-            searchText: this.searchKey
+            searchText: this.searchKey.trim()
         })
         .then(result => {
-            this.customers = result;
-            this.showCreateButton = result.length === 0;
+            this.customers = result || [];
+            this.showCreateButton = this.customers.length === 0;
         })
         .catch(error => {
-            console.error(error);
+            console.error('Error searching customer:', error);
+            this.customers = [];
+            this.showCreateButton = true;
         });
     }
 
-    // ===========================
-    // Select Existing Customer
-    // ===========================
-
     selectCustomer(event) {
-
         const id = event.currentTarget.dataset.id;
+        this.selectedCustomer = this.customers.find(c => c.Id === id);
 
-        this.selectedCustomer = this.customers.find(
-            customer => customer.Id === id
-        );
+        if (this.selectedCustomer) {
+            this.searchKey = this.selectedCustomer.Phone || '';
+        }
 
-        this.searchKey = this.selectedCustomer.Name;
         this.customers = [];
         this.showCreateButton = false;
 
@@ -102,200 +102,114 @@ export default class CustomerLookup extends LightningElement {
         );
     }
 
-    // ===========================
-    // Modal
-    // ===========================
-
     openModal() {
-
         this.showModal = true;
+        this.selectedOutletId = this._outletId || this.outletId || '';
+        this.selectedOutletName = this._outletName || this.outletName || '';
 
         this.newCustomer = {
             name: '',
-            phone: '',
+            phone: this.searchKey || '',
             email: '',
             address: ''
         };
-
-        this.initOutletFromParent();
     }
 
     closeModal() {
         this.showModal = false;
     }
 
-    // ===========================
-    // Auto-fill Outlet from parent, or reset for manual search
-    // ===========================
-
-    initOutletFromParent() {
-
-        if (this.outletId) {
-
-            this.selectedOutletId = this.outletId;
-            this.selectedOutletName = this.outletName || '';
-            this.outletSearchKey = this.outletName || '';
-            this.outlets = [];
-
-        } else {
-
-            this.outletSearchKey = '';
-            this.selectedOutletId = '';
-            this.selectedOutletName = '';
-            this.outlets = [];
-        }
-    }
-
-    // ===========================
-    // Handle Input
-    // ===========================
-
     handleInput(event) {
-
         this.newCustomer[event.target.name] = event.target.value;
-
     }
-
-    // ===========================
-    // Outlet Search (fallback only — no outlet came from parent)
-    // ===========================
 
     handleOutletSearch(event) {
-
         this.outletSearchKey = event.target.value;
-
         if (!this.outletSearchKey) {
             this.outlets = [];
-            this.selectedOutletId = '';
             return;
         }
 
-        searchOutlet({
-            searchText: this.outletSearchKey
-        })
-        .then(result => {
-            this.outlets = result;
-        })
-        .catch(error => {
-            console.error(error);
-        });
-
+        searchOutlet({ searchText: this.outletSearchKey })
+            .then(result => {
+                this.outlets = result || [];
+            })
+            .catch(error => {
+                console.error(error);
+            });
     }
-
-    // ===========================
-    // Select Outlet (fallback only)
-    // ===========================
 
     selectOutlet(event) {
-
         const id = event.currentTarget.dataset.id;
-
-        const outlet = this.outlets.find(
-            acc => acc.Id === id
-        );
-
-        this.selectedOutletId = outlet.Id;
-        this.selectedOutletName = outlet.Name;
-        this.outletSearchKey = outlet.Name;
-
+        const outlet = this.outlets.find(acc => acc.Id === id);
+        if (outlet) {
+            this.selectedOutletId = outlet.Id;
+            this.selectedOutletName = outlet.Name;
+            this.outletSearchKey = outlet.Name;
+        }
         this.outlets = [];
-
     }
 
-    // ===========================
-    // Save Customer
-    // ===========================
-
     saveCustomer() {
-
-        if (!this.newCustomer.name) {
-
-            this.dispatchEvent(
-                new ShowToastEvent({
-                    title: 'Error',
-                    message: 'Customer Name is required.',
-                    variant: 'error'
-                })
-            );
-
+        if (!this.newCustomer.name || !this.newCustomer.name.trim()) {
+            this.dispatchEvent(new ShowToastEvent({
+                title: 'Error',
+                message: 'Customer Name is required.',
+                variant: 'error'
+            }));
             return;
         }
 
-        if (!this.selectedOutletId) {
+        if (!this.newCustomer.phone || !this.newCustomer.phone.trim()) {
+            this.dispatchEvent(new ShowToastEvent({
+                title: 'Error',
+                message: 'Phone number is mandatory.',
+                variant: 'error'
+            }));
+            return;
+        }
 
-            this.dispatchEvent(
-                new ShowToastEvent({
-                    title: 'Error',
-                    message: 'Please select an Outlet.',
-                    variant: 'error'
-                })
-            );
-
+        const outletIdToSave = this.selectedOutletId || this._outletId || this.outletId;
+        if (!outletIdToSave) {
+            this.dispatchEvent(new ShowToastEvent({
+                title: 'Error',
+                message: 'Please select an Outlet.',
+                variant: 'error'
+            }));
             return;
         }
 
         createCustomer({
-
             customerName: this.newCustomer.name,
             phone: this.newCustomer.phone,
             email: this.newCustomer.email,
             address: this.newCustomer.address,
-            outletId: this.selectedOutletId
-
+            outletId: outletIdToSave
         })
         .then(result => {
-
             this.selectedCustomer = result;
-
-            this.searchKey = result.Name;
-
+            this.searchKey = result.Phone || '';
             this.customers = [];
-
+            this.showCreateButton = false;
             this.showModal = false;
 
-            this.dispatchEvent(
-                new CustomEvent(
-                    'customerselected',
-                    {
-                        detail: result
-                    }
-                )
-            );
+            this.dispatchEvent(new CustomEvent('customerselected', { detail: result }));
+            this.dispatchEvent(new ShowToastEvent({
+                title: 'Success',
+                message: 'Customer Created Successfully.',
+                variant: 'success'
+            }));
 
-            this.dispatchEvent(
-                new ShowToastEvent({
-                    title: 'Success',
-                    message: 'Customer Created Successfully.',
-                    variant: 'success'
-                })
-            );
-
-            // Reset Form
-
-            this.newCustomer = {
-                name: '',
-                phone: '',
-                email: '',
-                address: ''
-            };
-
-            this.initOutletFromParent();
-
+            this.newCustomer = { name: '', phone: '', email: '', address: '' };
         })
         .catch(error => {
-
-            console.error(error);
-
-            this.dispatchEvent(
-                new ShowToastEvent({
-                    title: 'Error',
-                    message: error.body?.message || 'Error creating customer.',
-                    variant: 'error'
-                })
-            );
-
+            console.error('Error creating customer:', error);
+            const msg = error?.body?.message || error?.message || 'Error creating customer.';
+            this.dispatchEvent(new ShowToastEvent({
+                title: 'Error',
+                message: msg,
+                variant: 'error'
+            }));
         });
-
     }
-
 }

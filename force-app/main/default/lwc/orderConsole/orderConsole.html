@@ -352,8 +352,7 @@
         </template>
 
     </div>
-
-    <!-- RECENT ORDERS MODAL -->
+<!-- RECENT ORDERS MODAL -->
     <template if:true={isRecentOrdersOpen}>
         <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open slds-modal_medium" aria-modal="true">
             <div class="slds-modal__container">
@@ -362,15 +361,15 @@
                     <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse" title="Close" onclick={handleCloseRecentOrders}>
                         <lightning-icon icon-name="utility:close" alternative-text="close" variant="inverse" size="small"></lightning-icon>
                     </button>
-                    <h2 class="slds-modal__title slds-hyphenate">Recent Orders (Last 7 Days) — {selectedOutletName}</h2>
+                    <h2 class="slds-modal__title slds-hyphenate">Recent Orders (Last 7 Days — All Outlets)</h2>
                 </header>
 
                 <div class="slds-modal__content slds-p-around_medium">
                     <div class="slds-m-bottom_medium">
                         <lightning-input
                             type="search"
-                            label="Filter by Customer Name"
-                            placeholder="Type customer name to filter..."
+                            label="Filter by Customer Name or Phone"
+                            placeholder="Type customer name or phone to filter..."
                             value={recentOrderCustomerSearchKey}
                             onchange={handleRecentOrderCustomerSearch}>
                         </lightning-input>
@@ -389,6 +388,7 @@
                                     <tr class="slds-line-height_reset">
                                         <th scope="col"><div class="slds-truncate">Order #</div></th>
                                         <th scope="col"><div class="slds-truncate">Customer</div></th>
+                                        <th scope="col"><div class="slds-truncate">Outlet</div></th>
                                         <th scope="col"><div class="slds-truncate">Total Amount</div></th>
                                         <th scope="col"><div class="slds-truncate">Date</div></th>
                                         <th scope="col"><div class="slds-truncate">Action</div></th>
@@ -407,6 +407,7 @@
                                                 </button>
                                             </td>
                                             <td>{ord.CustomerName}</td>
+                                            <td><span class="slds-badge slds-theme_shade">{ord.OutletName}</span></td>
                                             <td class="font-weight-bold">₹ {ord.TotalAmount}</td>
                                             <td>{ord.CreatedDate}</td>
                                             <td>
@@ -449,6 +450,7 @@
         </section>
         <div class="slds-backdrop slds-backdrop_open"></div>
     </template>
+  
 
 
     <!-- ORDER DETAIL MODAL (one-page "Salesforce-style" view) -->

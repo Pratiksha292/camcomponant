@@ -1,4 +1,4 @@
-public with sharing class OrderConsoleController {
+public without sharing class OrderConsoleController {
 
     @AuraEnabled(cacheable=false)
     public static List<Contact> searchCustomer(String searchText) {
@@ -13,45 +13,67 @@ public with sharing class OrderConsoleController {
         String address,
         Id outletId
     ) {
-        Id rtId = Schema.SObjectType.Contact
-            .getRecordTypeInfosByDeveloperName()
-            .get('Customer')
-            .getRecordTypeId();
-
-        Contact c = new Contact();
-        c.RecordTypeId = rtId;
-        c.Phone = phone;
-        c.Email = email;
-        c.MailingStreet = address;
-        c.Outlet__c = outletId;
-
-        String firstName = '';
-        String lastName = customerName;
-
-        if (!String.isBlank(customerName) && customerName.contains(' ')) {
-            List<String> names = customerName.split(' ');
-            firstName = names[0];
-            lastName = '';
-
-            for (Integer i = 1; i < names.size(); i++) {
-                lastName += names[i];
-                if (i < names.size() - 1) {
-                    lastName += ' ';
-                }
+        try {
+            if (String.isBlank(customerName)) {
+                throw new AuraHandledException('Customer Name is required.');
             }
+            if (String.isBlank(phone)) {
+                throw new AuraHandledException('Phone number is required.');
+            }
+
+            Contact c = new Contact();
+
+            Map<String, Schema.RecordTypeInfo> rtMap = Schema.SObjectType.Contact.getRecordTypeInfosByDeveloperName();
+            if (rtMap.containsKey('Customer')) {
+                c.RecordTypeId = rtMap.get('Customer').getRecordTypeId();
+            }
+
+            c.Phone = phone.trim();
+            c.Email = email;
+            c.MailingStreet = address;
+            c.Outlet__c = outletId;
+
+            String firstName = '';
+            String lastName = customerName.trim();
+
+            if (customerName.contains(' ')) {
+                List<String> names = customerName.trim().split(' ');
+                firstName = names[0];
+                lastName = '';
+
+                for (Integer i = 1; i < names.size(); i++) {
+                    lastName += names[i] + ' ';
+                }
+                lastName = lastName.trim();
+            }
+
+            c.FirstName = firstName;
+            c.LastName = String.isNotBlank(lastName) ? lastName : firstName;
+
+            Database.DMLOptions dml = new Database.DMLOptions();
+            dml.DuplicateRuleHeader.allowSave = true;
+            dml.DuplicateRuleHeader.runAsCurrentUser = true;
+            dml.optAllOrNone = true;
+
+            Database.SaveResult sr = Database.insert(c, dml);
+
+            if (!sr.isSuccess()) {
+                String errorMsg = '';
+                for (Database.Error err : sr.getErrors()) {
+                    errorMsg += err.getMessage() + ' ';
+                }
+                throw new AuraHandledException(errorMsg);
+            }
+
+            return [
+                SELECT Id, Name, Phone, Email, MailingStreet, Outlet__c
+                FROM Contact
+                WHERE Id = :c.Id
+                LIMIT 1
+            ];
+        } catch (Exception e) {
+            throw new AuraHandledException('Save Error: ' + e.getMessage());
         }
-
-        c.FirstName = firstName;
-        c.LastName = lastName;
-
-        insert c;
-
-        return [
-            SELECT Id, Name, Phone, Email, MailingStreet, Outlet__c
-            FROM Contact
-            WHERE Id = :c.Id
-            LIMIT 1
-        ];
     }
 
     @AuraEnabled(cacheable=true)
@@ -243,9 +265,6 @@ public with sharing class OrderConsoleController {
         return result;
     }
 
-    // ============================================================
-    // ORDER DETAIL WRAPPERS & APEX METHOD
-    // ============================================================
     public class OrderDetailWrapper {
         @AuraEnabled public Id orderId;
         @AuraEnabled public String orderName;
@@ -379,20 +398,14 @@ public with sharing class OrderConsoleController {
         Id outletId,
         String customerSearchText
     ) {
-        if (outletId == null) {
-            return new List<sObject>();
-        }
-
         try {
+            // Allows all outlets to see all orders from the last 7 days org-wide
             String baseSelect =
                 'SELECT Id, Name, Customers__c, Customers__r.Name, ' +
-                'Customers__r.FirstName, Customers__r.LastName, ' +
+                'Customers__r.FirstName, Customers__r.LastName, Outlet__r.Name, ' +
                 'TaxableAmount__c, CreatedDate ' +
                 'FROM Order_POC__c ' +
-                'WHERE Outlet__c = \'' +
-                String.escapeSingleQuotes(String.valueOf(outletId)) +
-                '\'' +
-                ' AND CreatedDate = LAST_N_DAYS:7';
+                'WHERE CreatedDate = LAST_N_DAYS:7';
 
             if (String.isNotBlank(customerSearchText)) {
                 String searchPattern =
@@ -406,6 +419,8 @@ public with sharing class OrderConsoleController {
                     '\' OR Customers__r.FirstName LIKE \'' +
                     searchPattern +
                     '\' OR Customers__r.LastName LIKE \'' +
+                    searchPattern +
+                    '\' OR Customers__r.Phone LIKE \'' +
                     searchPattern +
                     '\')';
             }
